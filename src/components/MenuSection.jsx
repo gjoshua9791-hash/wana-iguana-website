@@ -29,9 +29,10 @@ export default function MenuSection({ section }) {
     <div className="menuRows">
       {section.items.map(item => (
         item.apiItem
-          ? <MenuItemCard key={item.id} item={item} />
-          : <MenuItem key={item.name} item={item} />
+          ? <MenuItemCard key={item.id} item={{ ...item, cartNote: section.note }} />
+          : <MenuItem key={item.name} item={{ ...item, cartNote: section.note }} />
       ))}
     </div>
   </section>
 }
+

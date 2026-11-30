@@ -1,3 +1,4 @@
+import AddToOrder from '../cart/AddToOrder'
 export default function MenuItem({ item }) {
   return <article className={`menuRow ${item.image ? 'withImage' : 'withoutImage'}`}>
     {item.image && <img src={item.image} alt="" className="menuRowImage" loading="lazy" />}
@@ -10,6 +11,8 @@ export default function MenuItem({ item }) {
         </div>
       </div>
       {item.description && <p>{item.description}</p>}
+      <AddToOrder item={item} />
     </div>
   </article>
 }
+

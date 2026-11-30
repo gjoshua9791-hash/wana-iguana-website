@@ -1,3 +1,5 @@
+import CartProvider from './cart/CartProvider'
+import CartPage from './cart/CartPage'
 import { useEffect, useState } from 'react'
 import './App.css'
 import Header from './components/Header'
@@ -242,7 +244,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    document.title = `${page === 'home' ? 'Home' : page === 'menu' ? 'Menu' : page === 'assistant' ? 'Assistant' : 'Account'} | Wana Iguana`
+    document.title = `${page === 'home' ? 'Home' : page === 'menu' ? 'Menu' : page === 'assistant' ? 'Assistant' : page === 'cart' ? 'Cart' : 'Account'} | Wana Iguana`
     const frame = window.requestAnimationFrame(() => {
       const categorySection = page === 'menu' && category ? document.getElementById(category) : null
       if (categorySection) {
@@ -269,9 +271,11 @@ function App() {
       {page === 'menu' && <MenuPage />}
       {page === 'assistant' && <AssistantPage />}
       {page === 'account' && <AccountPage />}
+      {page === 'cart' && <CartPage />}
     </main>
     <Footer />
   </>
 }
 
-export default App
+export default function CartApp() { return <CartProvider><App /></CartProvider> }
+
