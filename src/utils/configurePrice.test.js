@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { configuredPriceCents, doubleMeatAfterSelect, doubleMeatOffered } from './configurePrice.js'
+import { configuredPriceCents, configuredMenuPriceCents, doubleCharge, doubleMeatAfterSelect, doubleMeatOffered } from './configurePrice.js'
 
 // Group mirrors the live shape: steak (meat, doubleable), grilled veggies (not).
 const groupWithDouble = {
@@ -57,4 +57,26 @@ test('each confirmed surcharge value flows through (150 / 150 / 299; none for du
   assert.equal(configuredPriceCents({ ...groupWithDouble, doubleMeat: { priceDeltaCents: 150 } }, 525, 'steak', true), 675) // suave/bravo
   assert.equal(configuredPriceCents({ ...groupWithDouble, doubleMeat: { priceDeltaCents: 299 } }, 850, 'steak', true), 1149) // supreme
   assert.equal(configuredPriceCents(groupNoDouble, 525, 'grilled-fish', true), 525) // duro/del-mar: no surcharge
+})
+
+test('per-option double portion wins over taco fallback and is never charged twice', () => {
+  const both = { ...groupWithDouble, options: [{ ...groupWithDouble.options[0], doublePortion: { priceDeltaCents: 299 } }] }
+  assert.deepEqual(doubleCharge(both, 'steak'), { label: 'Double this', priceDeltaCents: 299 })
+  assert.equal(configuredPriceCents(both, 525, 'steak', true), 824)
+  assert.deepEqual(doubleCharge(groupWithDouble, 'steak'), { label: 'Double meat', priceDeltaCents: 150 })
+  assert.equal(doubleCharge(groupWithDouble, 'grilled-veggies'), null)
+})
+
+test('multiple groups contribute independently, including wet and optional clear', () => {
+  const api = { basePriceCents: 929, modifierGroups: [
+    { id: 'classic-protein', options: [
+      { id: 'shrimp', priceDeltaCents: 349, doublePortion: { priceDeltaCents: 349 } },
+    ] },
+    { id: 'wet-upgrade', options: [{ id: 'wet', priceDeltaCents: 429, doublePortion: null }] },
+  ] }
+  assert.equal(configuredMenuPriceCents(api, {}, {}), 929)
+  assert.equal(configuredMenuPriceCents(api, { 'classic-protein': ['shrimp'], 'wet-upgrade': ['wet'] },
+    { 'classic-protein': true }), 2056)
+  assert.equal(configuredMenuPriceCents(api, { 'classic-protein': [], 'wet-upgrade': ['wet'] },
+    { 'classic-protein': true }), 1358)
 })

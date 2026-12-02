@@ -13,12 +13,13 @@ export default function CartProvider({ children }) {
     try { saveCart(window.sessionStorage, lines) } catch { /* Storage may be unavailable. */ }
   }, [lines])
   const [pending, setPending] = useState(null)
-  function openItem(item, initial = {}) {
+  function openItem(item, initial = {}, onAdded) {
     if (!(item.apiItem?.modifierGroups?.length)) {
       const added = configureItem(item)
       add(added)
+      onAdded?.()
       setPending({ item, initial, added })
-    } else setPending({ item, initial })
+    } else setPending({ item, initial, onAdded })
   }
   function add(item) { setLines(current => addLine(current, item)) }
   function setQuantity(key, quantity) {
@@ -30,6 +31,6 @@ export default function CartProvider({ children }) {
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
   return <CartContext.Provider value={{ lines, count, openItem, setQuantity, remove }}>
     {children}
-    {pending && <CartDialog item={pending.item} initial={pending.initial} initialAdded={pending.added} onAdd={add} onClose={() => setPending(null)} />}
+    {pending && <CartDialog item={pending.item} initial={pending.initial} initialAdded={pending.added} onAdd={line => { add(line); pending.onAdded?.() }} onClose={() => setPending(null)} />}
   </CartContext.Provider>
 }

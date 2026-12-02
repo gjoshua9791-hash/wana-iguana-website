@@ -99,48 +99,57 @@ export const menu = [
     category: "Favorites",
     items: [
       {
+        id: "shrimp-cocktail",
         name: "Shrimp Cocktail",
         description: "18 shrimp, avocado slices, pico de gallo, and lots of lemon.",
         price: "$22.99",
       },
       {
+        id: "fajitas",
         name: "Fajitas",
         description: "Grilled fajita style steak or chicken, served with rice and beans, with sides of guacamole, sour cream, and pico de gallo. With shrimp: $22.49.",
         price: "$18.99",
       },
       {
+        id: "chimichanga",
         name: "Chimichanga",
         description: "Two crispy rolled flour tortillas filled with shredded beef or shredded chicken cut in half, then topped with guacamole, sour cream, and pico de gallo.",
         price: "$13.49",
       },
       {
+        id: "taquitos",
         name: "Taquitos",
         description: "Three crispy rolled corn tortillas filled with shredded beef or shredded chicken, with sides of guacamole and pico de gallo. (Meat substitutions not allowed)",
         price: "$10.49",
       },
       {
+        id: "quesadilla-deluxe",
         name: "Quesadilla Deluxe",
         description: "Choice of one flour tortilla or two corn tortillas with melted cheese, with sides of guacamole, sour cream, and pico de gallo. Chicken or steak add on is $2.99.",
         price: "$10.49",
         popular: true,
       },
       {
+        id: "quesadilla-supreme",
         name: "Quesadilla Supreme",
         description: "Wheat tortilla filled with melted cheese, grilled peppers, onions, zucchini, and beans. Comes with sides of guacamole, sour cream, and pico de gallo. Chicken or steak add on is $2.99.",
         price: "$13.49",
       },
       {
+        id: "mexican-nachos",
         name: "Mexican Nachos",
         description: "Crispy corn tortilla chips with melted cheese, beans, guacamole, and sour cream. Chicken or steak add on is $2.99.",
         price: "$11.99",
         popular: true,
       },
       {
+        id: "chicken-nachos",
         name: "Chicken Nachos",
         description: "Crispy corn tostadas made with chicken, beans, melted cheese, topped with guacamole, sour cream, and pico de gallo.",
         price: "$14.49",
       },
       {
+        id: "torta",
         name: "Torta",
         description: "Steak or chicken on toasted Mexican bread with beans, lettuce, guacamole, and chopped tomato.",
         price: "$11.99",
