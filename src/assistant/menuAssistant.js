@@ -76,7 +76,7 @@ export function answerMenuQuestion(input, sections) {
   const named = matchingItems(sections, item => question.includes(item.name.toLowerCase()))
   if (named.length) return { text: 'Here’s the menu entry I found. Prices shown are base prices; customization may change the total.', items: named.slice(0, MAX_RESULTS) }
 
-  const terms = question.replace(/\$?\d+(?:\.\d+)?/g, ' ').match(/[a-z]+/g)?.filter(word => word.length > 2 && !STOP_WORDS.has(word) && !CATEGORY_WORDS.some(([, pattern]) => pattern.test(word)) && !['under', 'below', 'less', 'than', 'most', 'maximum', 'max', 'within', 'price', 'prices', 'cost', 'much', 'popular', 'recommend', 'suggest', 'best', 'item', 'items', 'dish', 'dishes', 'food', 'something', 'looking', 'find', 'want', 'like', 'any', 'more', 'about'].includes(word)) ?? []
+  const terms = question.replace(/\$?\d+(?:\.\d+)?/g, ' ').match(/[a-z]+/g)?.filter(word => word.length > 2 && !STOP_WORDS.has(word) && !CATEGORY_WORDS.some(([, pattern]) => pattern.test(word)) && !['under', 'below', 'less', 'than', 'most', 'maximum', 'max', 'within', 'price', 'prices', 'cost', 'much', 'dollar', 'dollars', 'buck', 'bucks', 'get', 'popular', 'recommend', 'suggest', 'best', 'item', 'items', 'dish', 'dishes', 'food', 'something', 'looking', 'find', 'want', 'like', 'any', 'more', 'about'].includes(word)) ?? []
   const search = terms.join(' ')
   const filtered = filterMenuItems(sections, { category: category ?? 'all' })
   let results = matchingItems(filtered, item =>

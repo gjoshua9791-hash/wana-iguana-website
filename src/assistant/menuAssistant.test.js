@@ -14,6 +14,13 @@ test('ingredient and budget account for priced options and stated static prices'
   assert.equal(answerMenuQuestion('shrimp under $30', sections).items.find(item => item.name === 'Fajitas').price, '$22.49')
 })
 
+test('ordinary dollar phrasing returns budget matches without treating dollars as an ingredient', () => {
+  for (const question of ['under 10 dollars', 'what can i get under 10 dollars', 'what is under $10?']) {
+    const answer = answerMenuQuestion(question, sections)
+    assert.deepEqual(answer.items.map(item => item.name), ['Taco Suave'], question)
+  }
+})
+
 test('a named item and a category use menu values and navigate to that category', () => {
   const named = answerMenuQuestion('What is in Taco Suave?', sections)
   assert.equal(named.items[0].description, 'Steak or chicken, lettuce and cheese.')
