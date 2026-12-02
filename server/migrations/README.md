@@ -35,6 +35,7 @@ Apply strictly in ascending numeric order.
 | 8     | `0008_double_portion_column.sql`| Add `modifier_option.double_portion_price_delta_cents` (Feature 3, Burritos). | authored (B1) |
 | 9     | `0009_seed_burritos.sql`      | Seed the seven Burritos + groups/options + wet.    | authored (B2)     |
 | 10    | `0010_seed_favorites.sql`     | Seed the nine Favorites + protein/add-on/prep groups. | authored (F4/B1) |
+| 11    | `0011_seed_kids_menu.sql`     | Seed the four Kids meals + side/drink/protein/add-on groups. | authored (F5/B1) |
 
 > Numbering note: the seed is deliberately numbered `0004`, after the access
 > control migration `0003`, so that **access controls are applied before any seed

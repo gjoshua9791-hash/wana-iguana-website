@@ -853,3 +853,99 @@ reported back, not automated checks run from this checkpoint.
 - **Frontend (Track F): NOT started** — F1 (multi-group inline rendering), F2
   (per-option doublePortion pricing + removable optional selections) remain incomplete;
   teammate-owned, dependent on the generalized Burritos frontend components.
+
+---
+
+# Feature 5 — Kids Menu category: BACKEND verification (checkpoint)
+
+Backend-only checkpoint on `feature/kids-menu-catalog` (branched from the Favorites
+backend checkpoint). Frontend is reserved for the teammate and reuses the generalized
+Burritos/Favorites components. No frontend source or root frontend config was touched.
+No shared Supabase migration was run.
+
+## What changed (additive)
+- `0011_seed_kids_menu.sql` — seeds the four Kids meals (999 each), the shared required
+  side group (rice+beans / double rice / double beans 0, fries +99), the shared required
+  drink group (12 drinks + No Drink, all 0; no bottled water/Gatorade/Jarritos), the
+  per-item protein (`kids-mini-taco-protein`), taquitos (`kids-taquitos-choice`), and
+  tortilla (`kids-quesadilla-tortilla`) choices, and the shared optional +199 meat
+  add-on (`kids-meat-addon`, #3/#4). Reuses the existing schema; no new column.
+  Structure: 4 items, 4 variants, 6 groups, 30 options, 13 links; every option
+  `double_meat_available=FALSE`/`double_portion` NULL, every link
+  `double_meat_price_delta_cents` NULL.
+- `run_migrations.sh` — fixed list extended to 0001–0011.
+- `README.md` — apply-order table row for 0011.
+- `verify_d2_mapper.mjs` — Kids mapper cases (four-group item; required protein item);
+  taco/burrito/favorites cases unchanged.
+- `verify_f5_http.mjs` (new) — injected HTTP test of the real route+mapper.
+- `verify_f5_kids.sh` (new) — isolated private-cluster migration harness.
+- `preflight_0011_readonly.sql` (new) — read-only operator preflight.
+
+## What each check exercises (do not conflate)
+- `verify_d2_mapper.mjs` — PURE mapper unit test (no DB, no HTTP). **17 passed.**
+- `verify_f5_http.mjs` — INJECTED HTTP test over a local TCP listener using fake query
+  fns; NOT a DB or TLS test. **9 passed.**
+- `verify_f2_http.mjs` / `verify_f3_http.mjs` / `verify_f4_http.mjs` — unchanged
+  regression. **9 / 10 / 10 passed.**
+- `verify_f5_kids.sh` — LIVE migration test against a PRIVATE, DISPOSABLE PostgreSQL
+  cluster (its own initdb'd PGDATA on a unique loopback port; never Supabase, never the
+  retained :5432 cluster; fail-safe teardown). **User-executed — see below.**
+
+## Automated checks run at this checkpoint (repo, no DB)
+Backend `npm run build` + `npm run lint`: clean. Frontend `npm run build` +
+`npm run lint` + `node --test 'src/**/*.test.js'`: clean (23/23). Mapper/injected-HTTP
+results above. (`verify_d1_connection.mjs` / `verify_d3_timeout.mjs` deliberately NOT
+run — they connect/are connection-shaped.)
+
+## Isolated-cluster result — `verify_f5_kids.sh` (USER-EXECUTED)
+Run by the user on **PostgreSQL 18.6** against a private disposable cluster; output
+reviewed by ChatGPT. Results reported back:
+
+- **Fresh install (PATH A):** the real runner applied **0001–0011**; ledger =
+  0001..0011; all Kids assertions passed (four meals at 999; shared side group
+  rice/double rice/double beans 0 + fries +99; shared drink group 13 options all 0 incl.
+  No Drink, no bottled water/Gatorade/Jarritos; Mini Taco required 4-meat protein; Two
+  Taquitos required 3-option choice; Quesadilla required free flour/corn tortilla +
+  optional +199 add-on; Bean & Cheese Burrito optional +199 add-on; required 1/1 for
+  side/drink/protein/taquitos/tortilla and 0/1 for the add-on; shared groups reused
+  across the right items; no seafood/grilled veggies/doubling; price checks
+  999 / 1098 fries / 1198 meat / 1297 meat+fries).
+- **Upgrade (PATH B):** starting from 0001–0010 applied, the runner **SKIPPED 0001–0010
+  and APPLIED only 0011**; ledger = 0001..0011; the same Kids assertions passed.
+- **Regression:** full before/after row-to-JSON snapshots on the upgrade path —
+  **Original Tacos, Burritos, AND Favorites items, variants, groups, options, and links
+  all unchanged** by 0011.
+- **Idempotency:** a repeat runner run applied **nothing**.
+- **Teardown:** the private cluster shutdown was **confirmed**, the temporary PGDATA was
+  **removed**, and the harness exited with **code 0**.
+
+### Successful Mac command + the TMPDIR note
+```
+TMPDIR=/tmp F5_ALLOW_PRIVATE_CLUSTER=1 bash server/migrations/verify_f5_kids.sh
+```
+The **initial attempt failed before any test database/migration** because the default
+macOS temporary directory produced a Unix-domain socket path exceeding PostgreSQL's
+103-byte `sockaddr_un` limit (the cluster could not start). The harness's fail-safe
+teardown handled it correctly — **cleanup succeeded** and nothing partial was left
+mutated. **Retrying with `TMPDIR=/tmp`** (a short socket path) passed end-to-end. **No
+harness redesign was needed** — this is an environment (socket-path length) constraint,
+documented here as the required invocation on macOS.
+
+## Rollout dependency (operator, later; NOT executed here)
+0011 is a seed only (no new column), so no schema-before-code hazard. Order (design §7):
+read-only preflight `preflight_0011_readonly.sql` → dry-run → apply 0011. Task R1
+(operator rollout to shared Supabase) is **NOT done**.
+
+## Status
+- **Backend (Feature 5): verified** — seed authored, runner/README updated, mapper +
+  injected HTTP green, isolated-cluster fresh+upgrade passed with Tacos/Burritos/
+  Favorites regression intact. Tasks B1–B6 complete.
+- **Operator rollout (R1): NOT started** — shared Supabase untouched.
+- **Frontend (Track F): NOT started** — F1/F2 teammate-owned, reuse the generalized
+  Burritos/Favorites components.
+
+## Secret-leak scan — CLEAN
+Staged Kids files scanned (0011 seed, preflight, verify_f5_*, spec docs, verification
+record). No credentials, connection strings, tokens, or secrets. The preflight uses
+placeholders only; `server/.env` and `vite.override.config.mjs` remain git-ignored and
+were never read or printed.

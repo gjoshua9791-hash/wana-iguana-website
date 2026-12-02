@@ -8,6 +8,7 @@
 #   -> 0005_menu_item_category.sql -> 0006_double_meat_columns.sql
 #   -> 0007_seed_original_tacos.sql -> 0008_double_portion_column.sql
 #   -> 0009_seed_burritos.sql -> 0010_seed_favorites.sql
+#   -> 0011_seed_kids_menu.sql
 # Each migration body AND its ledger INSERT are applied in ONE psql transaction
 # (psql -X --single-transaction -v ON_ERROR_STOP=1), so schema + ledger commit
 # atomically. Migrations already recorded in public.schema_migrations are SKIPPED.
@@ -44,6 +45,7 @@ MIGRATIONS=(
   0008_double_portion_column.sql
   0009_seed_burritos.sql
   0010_seed_favorites.sql
+  0011_seed_kids_menu.sql
 )
 
 # --- 1a. Parse/validate arguments BEFORE any database interaction -----------

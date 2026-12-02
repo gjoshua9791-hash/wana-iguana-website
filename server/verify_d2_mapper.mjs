@@ -204,5 +204,71 @@ t('favorites: Fajitas shrimp +350 / double 349; meats free / double 299', () => 
   assert.deepStrictEqual(shrimp.doublePortion, { priceDeltaCents: 349 }, 'double shrimp +349')
 })
 
+// 16. Feature 5 (Kids): Mini Quesadilla — four groups in sort order (tortilla,
+//     optional add-on, side, drink); fries +99 vs rice 0; No Drink 0; add-on 199;
+//     all double fields inert (doubleMeat null / doubleMeatAvailable false /
+//     doublePortion null).
+t('kids: Mini Quesadilla four groups, side/drink deltas, add-on 199, double fields inert', () => {
+  const b = {
+    item_id: 'kids-mini-quesadilla', item_name: '#3 Mini Cheese Quesadilla', description: 'd',
+    variant_id: 'kids-mini-quesadilla-base', base_price_cents: 999,
+  }
+  const g = (group, sort, opt) => row({ ...b, group_id: group, label: 'L', min_select: opt.min, max_select: 1, group_sort: sort,
+    option_id: opt.id, option_name: opt.name, price_delta_cents: opt.d, option_sort: opt.os })
+  const rows = [
+    // arrive out of order; mapper must sort by group_sort then option_sort
+    g('kids-drink', 4, { min: 1, id: 'kids-drink-none', name: 'No Drink', d: 0, os: 13 }),
+    g('kids-side', 3, { min: 1, id: 'kids-side-fries', name: 'Fries', d: 99, os: 4 }),
+    g('kids-side', 3, { min: 1, id: 'kids-side-rice-beans', name: 'Rice and beans', d: 0, os: 1 }),
+    g('kids-meat-addon', 2, { min: 0, id: 'kids-addon-steak', name: 'Steak', d: 199, os: 1 }),
+    g('kids-quesadilla-tortilla', 1, { min: 1, id: 'kids-quesadilla-flour', name: 'Flour tortilla', d: 0, os: 1 }),
+  ]
+  const item = mapRowsToItem(rows)
+  assert.strictEqual(item.basePriceCents, 999)
+  assert.deepStrictEqual(item.modifierGroups.map(x => x.id),
+    ['kids-quesadilla-tortilla', 'kids-meat-addon', 'kids-side', 'kids-drink'], 'groups in sort order')
+  const tortilla = item.modifierGroups[0]
+  const addon = item.modifierGroups[1]
+  const side = item.modifierGroups[2]
+  const drink = item.modifierGroups[3]
+  assert.strictEqual(tortilla.minSelect, 1); assert.strictEqual(tortilla.maxSelect, 1)
+  assert.strictEqual(addon.minSelect, 0); assert.strictEqual(addon.maxSelect, 1, 'add-on optional, choose at most one')
+  assert.strictEqual(addon.options[0].priceDeltaCents, 199, 'added meat +199')
+  assert.strictEqual(side.minSelect, 1)
+  const fries = side.options.find(o => o.id === 'kids-side-fries')
+  const rice = side.options.find(o => o.id === 'kids-side-rice-beans')
+  assert.strictEqual(fries.priceDeltaCents, 99, 'fries +99'); assert.strictEqual(rice.priceDeltaCents, 0, 'rice+beans 0')
+  assert.strictEqual(drink.options[0].priceDeltaCents, 0, 'No Drink 0')
+  // all double fields inert across every kids group/option
+  for (const grp of item.modifierGroups) {
+    assert.strictEqual(grp.doubleMeat, null, 'kids group doubleMeat null')
+    for (const o of grp.options) {
+      assert.strictEqual(o.doubleMeatAvailable, false, 'kids option doubleMeatAvailable false')
+      assert.strictEqual(o.doublePortion, null, 'kids option doublePortion null')
+    }
+  }
+})
+
+// 17. Feature 5 (Kids): Mini Taco — required protein group + side + drink; protein
+//     options all 0.
+t('kids: Mini Taco required protein (0) + side + drink groups', () => {
+  const b = {
+    item_id: 'kids-mini-taco', item_name: '#1 Mini Taco', description: 'd',
+    variant_id: 'kids-mini-taco-base', base_price_cents: 999,
+  }
+  const rows = [
+    row({ ...b, group_id: 'kids-mini-taco-protein', label: 'Choose one', min_select: 1, max_select: 1, group_sort: 1, option_id: 'kids-taco-steak',   option_name: 'Steak',   price_delta_cents: 0, option_sort: 1 }),
+    row({ ...b, group_id: 'kids-mini-taco-protein', label: 'Choose one', min_select: 1, max_select: 1, group_sort: 1, option_id: 'kids-taco-chicken', option_name: 'Chicken', price_delta_cents: 0, option_sort: 2 }),
+    row({ ...b, group_id: 'kids-side',  label: 'Choose a side',  min_select: 1, max_select: 1, group_sort: 2, option_id: 'kids-side-rice-beans', option_name: 'Rice and beans', price_delta_cents: 0, option_sort: 1 }),
+    row({ ...b, group_id: 'kids-drink', label: 'Choose a drink', min_select: 1, max_select: 1, group_sort: 3, option_id: 'kids-drink-pepsi',     option_name: 'Pepsi',          price_delta_cents: 0, option_sort: 1 }),
+  ]
+  const item = mapRowsToItem(rows)
+  assert.deepStrictEqual(item.modifierGroups.map(x => x.id), ['kids-mini-taco-protein', 'kids-side', 'kids-drink'])
+  const protein = item.modifierGroups[0]
+  assert.strictEqual(protein.minSelect, 1); assert.strictEqual(protein.maxSelect, 1, 'required choose-one')
+  assert.ok(protein.options.every(o => o.priceDeltaCents === 0), 'protein options all free')
+  assert.ok(item.modifierGroups.every(g => g.minSelect === 1), 'taco: all three groups required')
+})
+
 console.log(`\nSUMMARY ${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)
