@@ -1,5 +1,6 @@
 import CartProvider from './cart/CartProvider'
 import CartPage from './cart/CartPage'
+import AssistantPage from './assistant/AssistantPage'
 import { useEffect, useState } from 'react'
 import './App.css'
 import Header from './components/Header'
@@ -182,15 +183,6 @@ function MenuPage() {
       </div> : <p className="emptyMessage">No dishes match these filters. Try changing your search, price, or category, or clear the filters.</p>}
     </section>
   </div>
-}
-
-function AssistantPage() {
-  return <section className="placeholderPage" aria-labelledby="assistant-title">
-    <p className="eyebrow">A space for what’s next</p>
-    <h1 id="assistant-title">Assistant</h1>
-    <p>The Wana Iguana assistant is coming soon.</p>
-    <div className="assistantCanvas" aria-hidden="true" />
-  </section>
 }
 
 function AccountPage() {

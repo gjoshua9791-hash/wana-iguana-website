@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { answerMenuQuestion } from './menuAssistant.js'
+
+const sections = [
+  { category: 'Original Tacos', items: [{ id: 'taco-suave', name: 'Taco Suave', description: 'Steak or chicken, lettuce and cheese.', price: '$5.25', popular: true }] },
+  { category: 'Favorites', items: [{ id: 'fajitas', name: 'Fajitas', description: 'Steak, chicken, or shrimp with rice.', price: '$18.99', apiItem: { basePriceCents: 1899, modifierGroups: [{ options: [{ name: 'Shrimp', priceDeltaCents: 350 }] }] } }] },
+  { category: 'Health Mex', items: [{ name: 'Tostada Supreme', description: 'Steak or chicken. With shrimp: $16.49.', price: '$13.99' }] },
+]
+
+test('ingredient and budget account for priced options and stated static prices', () => {
+  const answer = answerMenuQuestion('shrimp under $20', sections)
+  assert.deepEqual(answer.items.map(item => [item.name, item.price]), [['Tostada Supreme', '$16.49']])
+  assert.equal(answerMenuQuestion('shrimp under $30', sections).items.find(item => item.name === 'Fajitas').price, '$22.49')
+})
+
+test('a named item and a category use menu values and navigate to that category', () => {
+  const named = answerMenuQuestion('What is in Taco Suave?', sections)
+  assert.equal(named.items[0].description, 'Steak or chicken, lettuce and cheese.')
+  assert.equal(named.items[0].href, '#/menu/original-tacos')
+  assert.deepEqual(answerMenuQuestion('show favorites', sections).items.map(item => item.name), ['Fajitas'])
+})
+
+test('never claims dietary safety or invents current hours', () => {
+  assert.equal(answerMenuQuestion('Are the tacos gluten free?', sections).items.length, 0)
+  assert.match(answerMenuQuestion('Are the tacos gluten free?', sections).text, /can’t verify/i)
+  assert.match(answerMenuQuestion('Are you open today?', sections).text, /don’t have verified/i)
+})
+
+test('only supplied menu entries can appear', () => {
+  const available = [{ category: 'Health Mex', items: sections[2].items }]
+  assert.deepEqual(answerMenuQuestion('popular tacos', available).items, [])
+  assert.deepEqual(answerMenuQuestion('what is in Taco Suave?', available).items, [])
+})

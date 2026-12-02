@@ -1,0 +1,73 @@
+import { useRef, useState } from 'react'
+import { menu } from '../data/menu'
+import { menuWithCategory } from '../utils/menuExplorer'
+import { useMenuCategory } from '../utils/useOriginalTacos'
+import { answerMenuQuestion } from './menuAssistant'
+import './assistant.css'
+
+const STARTER = { id: 0, role: 'assistant', text: 'Hi! Ask me about the menu, such as “What shrimp dishes are under $20?” or “What’s in the Fajita Burrito?”' }
+const SUGGESTIONS = ['Popular dishes', 'Shrimp under $20', 'What burritos do you have?']
+
+export default function AssistantPage() {
+  const [messages, setMessages] = useState([STARTER])
+  const [draft, setDraft] = useState('')
+  const nextId = useRef(1)
+  const tacos = useMenuCategory('original-tacos')
+  const burritos = useMenuCategory('burritos')
+  const favorites = useMenuCategory('favorites')
+  const loading = [tacos, burritos, favorites].some(source => source.status === 'loading')
+  const unavailable = [tacos, burritos, favorites].some(source => source.status === 'error')
+  const sections = menuWithCategory(
+    menuWithCategory(menuWithCategory(menu, tacos, 'Original Tacos'), burritos, 'Burritos'),
+    favorites, 'Favorites',
+  ).filter(section => section.items.length)
+
+  function ask(value) {
+    const question = value.trim()
+    if (!question || loading) return
+    const answer = answerMenuQuestion(question, sections)
+    setMessages(current => [...current,
+      { id: nextId.current++, role: 'user', text: question },
+      { id: nextId.current++, role: 'assistant', ...answer },
+    ])
+    setDraft('')
+  }
+
+  return <section className="assistantPage" aria-labelledby="assistant-title">
+    <div className="assistantIntro">
+      <p className="eyebrow">Find something delicious</p>
+      <h1 id="assistant-title">Menu assistant</h1>
+      <p>Ask about dishes, ingredients mentioned in descriptions, categories, and base prices. This guide uses our menu data and may not know current availability.</p>
+    </div>
+    <div className="assistantChat">
+      <div className="assistantChatHeader">
+        <div><strong>Wana Iguana menu guide</strong><span>Answers from the available menu</span></div>
+        <button type="button" onClick={() => setMessages([STARTER])} disabled={messages.length === 1}>New chat</button>
+      </div>
+      {loading && <p className="assistantNotice" role="status">Loading menu items…</p>}
+      {unavailable && !loading && <p className="assistantNotice" role="status">Some live menu categories could not load. You can still ask about the available menu; visit Menu to retry those categories.</p>}
+      <div className="assistantMessages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
+        {messages.map(message => <div key={message.id} className={`assistantMessage ${message.role}`}>
+          <span className="assistantMessageLabel">{message.role === 'user' ? 'You' : 'Menu guide'}</span>
+          <p>{message.text}</p>
+          {message.items?.length > 0 && <ul className="assistantResults">
+            {message.items.map(item => <li key={`${item.category}-${item.name}`}>
+              <a href={item.href}>{item.name}</a>
+              <span>{item.category}{item.price ? ` · ${item.price}` : ''}</span>
+              {item.description && <small>{item.description}</small>}
+            </li>)}
+          </ul>}
+        </div>)}
+      </div>
+      {messages.length === 1 && <div className="assistantSuggestions" aria-label="Example questions">
+        {SUGGESTIONS.map(question => <button key={question} type="button" disabled={loading} onClick={() => ask(question)}>{question}</button>)}
+      </div>}
+      <form className="assistantComposer" onSubmit={event => { event.preventDefault(); ask(draft) }}>
+        <label htmlFor="assistant-question">Your menu question</label>
+        <div><input id="assistant-question" value={draft} maxLength={250} onChange={event => setDraft(event.target.value)} placeholder="Try “chicken dishes under $15”" />
+          <button type="submit" disabled={loading || !draft.trim()}>Ask</button></div>
+      </form>
+      <p className="assistantDisclaimer">For allergies or dietary needs, confirm ingredients and preparation with the restaurant before ordering.</p>
+    </div>
+  </section>
+}
