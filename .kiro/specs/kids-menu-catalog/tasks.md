@@ -111,9 +111,10 @@ Author the additive seed per design §2: four items + default variants at 999; t
   status; cluster-identity check; fail-safe teardown that removes PGDATA only when the
   server is confirmed stopped). Fresh apply `0001`–`0011` and upgrade apply `0001`–`0010`
   then runner adds `0011`. Assert four items + 999 base; every group/option/link id +
-  delta + limit from design §2; the price checks (999 / 1098 / 1198 / 1297); and
-  **Original Tacos + Burritos + Favorites unchanged** on both paths (before/after
-  row-to-JSON snapshots of items, variants, groups, options, links).
+  delta + limit from design §2; and the price checks (999 / 1098 / 1198 / 1297) on both
+  paths. The existing-category before/after regression snapshots (**Original Tacos +
+  Burritos + Favorites** — row-to-JSON of items, variants, groups, options, links) are
+  captured and compared on the **upgrade path** (0001–0010 snapshot, apply 0011, re-snapshot).
 - **Status: DONE (user-executed; output reviewed by ChatGPT).** Run on PostgreSQL 18.6
   with `TMPDIR=/tmp F5_ALLOW_PRIVATE_CLUSTER=1 bash server/migrations/verify_f5_kids.sh`.
   Fresh install applied 0001–0011; upgrade skipped 0001–0010 and applied only 0011; Kids
@@ -173,7 +174,7 @@ and one optional add-on group (#3/#4) with a "None" state.
 
 ### Track R — Operator rollout (shared Supabase)
 
-- [ ] 10. R1 — 🔧 Apply `0011` to shared Supabase (operator, tracked)
+- [x] 10. R1 — 🔧 Apply `0011` to shared Supabase (operator, tracked) — DONE (user-executed)
 Per design §7: preflight (read-only) → dry-run → apply. Seed-only, so no
 schema-before-code hazard.
 - **AC refs:** rollout
@@ -182,8 +183,17 @@ schema-before-code hazard.
 - **Done when:** `preflight_0011_readonly.sql` shows the expected pre-rollout baseline;
   dry-run shows SKIP `0001`–`0010` / APPLY `0011`; a real run records `0011` (ledger =
   `0001`–`0011`); a read-only SELECT confirms the seeded rows; access controls unchanged.
-- **Manual step?** 🔧 Yes — the **operator** applies this to shared Supabase. **Not in
-  planning; not authorized by this document.**
+- **Manual step?** 🔧 Yes — the **operator** applied this to shared Supabase.
+- **Result (user-executed; outputs/API JSON reviewed by ChatGPT):** read-only preflight
+  passed (ledger 0001–0010, no Kids id collisions, displayed Tacos/Burritos/Favorites
+  baselines matched, operator `postgres`); pre-rollout dry-run skipped 0001–0010 and
+  proposed only 0011 (exit 0); 0011 applied on PostgreSQL 17.11 with expected inserts,
+  ledger became 0001–0011 (exit 0); post-rollout dry-run skipped all eleven (exit 0);
+  the live `GET /api/menu/categories/kids-menu` JSON was retrieved and reviewed (all
+  four meals at 999; group counts 3/3/4/3; correct choices/limits; fries +99; optional
+  meat +199 on #3/#4 only; all 13 free drinks; double-protein fields disabled). This was
+  **API-data verification, not rendered-frontend/browser interaction testing.** Recorded
+  in `server/VERIFICATION.md` (Feature 5 — shared Supabase rollout).
 
 ---
 

@@ -949,3 +949,56 @@ Staged Kids files scanned (0011 seed, preflight, verify_f5_*, spec docs, verific
 record). No credentials, connection strings, tokens, or secrets. The preflight uses
 placeholders only; `server/.env` and `vite.override.config.mjs` remain git-ignored and
 were never read or printed.
+
+---
+
+# Feature 5 — Kids Menu shared Supabase rollout: COMPLETED (user-executed)
+
+Performed by the migration **operator** against the shared Supabase dev DB over the
+verified-TLS session-pooler connection. These are **user-executed** results reported
+back (outputs and the live API JSON reviewed by ChatGPT), not automated checks run from
+this checkpoint.
+
+## Preflight (read-only, operator) — PASSED
+- Ran `preflight_0011_readonly.sql` as operator `postgres`.
+- Ledger was exactly **0001–0010** (0011 absent).
+- **No Kids id collisions** — the menu_item / item_variant / modifier_group /
+  modifier_option / variant_modifier_group id checks all returned zero rows.
+- The **displayed** Original Tacos / Burritos / Favorites baselines in the preflight
+  output matched expectations (a read-only SELECT comparison of the baseline rows the
+  preflight prints — NOT a full before/after regression snapshot of the shared DB, and
+  NOT a permission/access-control audit).
+
+## Dry-run + apply (operator)
+- Pre-rollout `run_migrations.sh --dry-run`: **SKIP 0001–0010, propose only 0011**,
+  exit 0.
+- Applied `0011_seed_kids_menu.sql` on **PostgreSQL 17.11**; the expected inserts
+  succeeded; ledger became **0001–0011**; exit 0.
+- Post-rollout `run_migrations.sh --dry-run`: **skipped all eleven** migrations, exit 0.
+
+## Live API check — USER-PERFORMED (API data, not browser rendering)
+- The user retrieved **`GET /api/menu/categories/kids-menu`** from the running backend
+  and reviewed the JSON: all **four meals at 999**; per-item modifier **group counts
+  3 / 3 / 4 / 3** (Mini Taco / Two Taquitos / Mini Quesadilla / Bean & Cheese Burrito);
+  correct choices and selection limits; **fries +99**; **optional meat +199 on #3/#4
+  only**; all **13 free drinks** (incl. No Drink); double-protein fields disabled
+  (`doubleMeat` null / `doubleMeatAvailable` false / `doublePortion` null).
+- This is an **API-data verification of the JSON response**, NOT a rendered-frontend or
+  browser-interaction test. The Kids frontend (F1/F2) is not implemented and was not
+  exercised.
+
+## Scope notes (what was NOT done)
+- **No shared-database before/after regression snapshot.** The existing-category
+  before/after row-to-JSON snapshots live in the isolated private-cluster harness
+  (`verify_f5_kids.sh`, upgrade path) — they were not run against shared Supabase.
+- **No new permission / access-control audit** was performed in this rollout; the
+  preflight only noted "access controls unchanged" as a read-only observation.
+
+## Status
+- **Backend (Feature 5): verified end-to-end** — migrations applied + tracked
+  (0001–0011), live endpoint serves the four seeded Kids meals; Tacos/Burritos/Favorites
+  unaffected (per the isolated-cluster regression + preflight baseline match). Tasks
+  B1–B6 and R1 complete.
+- **Frontend (Track F): NOT started** — F1 (multi-group inline rendering) and F2
+  (per-option pricing + required/optional selection checks) remain incomplete;
+  teammate-owned, reusing the generalized Burritos/Favorites components.
