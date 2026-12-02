@@ -1,27 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
-/**
- * Fetch the database-backed Original Tacos CATEGORY from the Express API.
- *
- * Single source for the whole category: this replaces the previous per-item
- * Taco Suave fetch on the Menu page. The backend is reached through a relative
- * URL ("/api/..."), which the Vite dev proxy forwards to Express, so the browser
- * never needs the backend address or any credential.
- *
- * State machine (mirrors the Feature 1 hook so the UI stays consistent):
- *   status: 'loading' | 'success' | 'error' | 'empty'
- *     - loading → request in flight
- *     - success → HTTP 200 with a non-empty items[] (in `items`)
- *     - empty   → HTTP 200 with items: [] (valid, authoritative empty category)
- *     - error   → network failure or a non-success HTTP status; recoverable via retry
- *
- * A successful response is AUTHORITATIVE for which items are available; callers
- * must not fall back to static data for items the API did not return. A failed
- * request never surfaces as a successful-looking category (no static substitute).
- */
+/** Fetch one database-backed menu category through the local Express API. */
 export const ORIGINAL_TACOS_ENDPOINT = '/api/menu/categories/original-tacos'
 
-export function useOriginalTacos() {
+export function useMenuCategory(categoryId) {
   const [status, setStatus] = useState('loading')
   const [items, setItems] = useState([])
   const [attempt, setAttempt] = useState(0)
@@ -38,7 +20,7 @@ export function useOriginalTacos() {
 
     async function load() {
       try {
-        const response = await fetch(ORIGINAL_TACOS_ENDPOINT, { signal: controller.signal })
+        const response = await fetch(`/api/menu/categories/${categoryId}`, { signal: controller.signal })
         if (!active) return
         if (!response.ok) {
           // Any non-2xx (incl. 500) is a recoverable error; the category list
@@ -64,7 +46,12 @@ export function useOriginalTacos() {
       active = false
       controller.abort()
     }
-  }, [attempt])
+  }, [attempt, categoryId])
 
   return { status, items, retry }
+}
+
+/** Backward-compatible convenience hook for the Original Tacos category. */
+export function useOriginalTacos() {
+  return useMenuCategory('original-tacos')
 }

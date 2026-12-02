@@ -9,44 +9,39 @@ import MenuSection from './components/MenuSection'
 import { filterMenuItems, menuWithCategory } from './utils/menuExplorer'
 import { parseRoute } from './utils/routes'
 import { menu } from './data/menu'
-import { useOriginalTacos } from './utils/useOriginalTacos'
+import { useMenuCategory } from './utils/useOriginalTacos'
 import { categoryId } from './utils/categoryId'
 
 const ORIGINAL_TACOS = 'Original Tacos'
+const BURRITOS = 'Burritos'
 
 const specials = menu.find(section => section.category === 'Wana Specials')
 
-const originalTacosNote = menu.find(section => section.category === ORIGINAL_TACOS)?.note
-
-/**
- * Category-level notice for the API-backed Original Tacos category when it has not
- * successfully loaded: loading, error + Retry, or a (valid) empty category. Rendered
- * in the Original Tacos slot by the Menu page so the rest of the menu stays usable.
- * We never show stale static tacos as a substitute for a failed/pending request.
- */
-function OriginalTacosNotice({ status, onRetry }) {
-  const id = categoryId(ORIGINAL_TACOS)
+/** A category-level notice stays visible while its API items are unavailable. */
+function MenuCategoryNotice({ categoryName, status, onRetry }) {
+  const id = categoryId(categoryName)
+  const note = menu.find(section => section.category === categoryName)?.note
   return (
     <section className="menuCategory" id={id} aria-labelledby={`${id}-title`} tabIndex={-1}>
       <div className="menuCategoryHeader">
-        <div><h3 id={`${id}-title`}>{ORIGINAL_TACOS}</h3>{originalTacosNote && <p>{originalTacosNote}</p>}</div>
+        <div><h3 id={`${id}-title`}>{categoryName}</h3>{note && <p>{note}</p>}</div>
       </div>
       <div className="menuRows">
         {status === 'loading' && (
           <div className="categoryNotice" role="status" aria-busy="true">
-            <p>Loading Original Tacos…</p>
+            <p>Loading {categoryName}…</p>
           </div>
         )}
         {status === 'error' && (
           <div className="categoryNotice" role="alert">
-            <p className="categoryNoticeTitle">We couldn’t load Original Tacos.</p>
+            <p className="categoryNoticeTitle">We couldn’t load {categoryName}.</p>
             <p>Please check your connection and try again. The rest of the menu is still available.</p>
             <button type="button" className="categoryRetry" onClick={onRetry}>Retry</button>
           </div>
         )}
         {status === 'empty' && (
           <div className="categoryNotice">
-            <p className="categoryNoticeTitle">No Original Tacos are available right now.</p>
+            <p className="categoryNoticeTitle">No {categoryName} are available right now.</p>
           </div>
         )}
       </div>
@@ -100,31 +95,26 @@ function MenuPage() {
   const [category, setCategory] = useState('all')
   const [maxPrice, setMaxPrice] = useState('any')
   const [popularOnly, setPopularOnly] = useState(false)
-  // Single source for the whole Original Tacos category. Its data feeds both the
-  // reconcile-before-filter step and the in-place cards (no divergence).
-  const tacos = useOriginalTacos()
+  // The API supplies both categories' items, prices, and customization groups.
+  const tacos = useMenuCategory('original-tacos')
+  const burritos = useMenuCategory('burritos')
 
   const filtersActive = Boolean(search.trim()) || category !== 'all' || maxPrice !== 'any' || popularOnly
-  // Reconcile the API category into the static menu before filtering so displayed
-  // name/price and filter matches/counts agree (on success); on any other status
-  // the Original Tacos items are excluded from filtering so stale static tacos
-  // never match or inflate the count. Other categories pass through unchanged.
-  const reconciledMenu = menuWithCategory(menu, tacos, ORIGINAL_TACOS)
+  const reconciledMenu = menuWithCategory(
+    menuWithCategory(menu, tacos, ORIGINAL_TACOS),
+    burritos,
+    BURRITOS,
+  )
   const filteredMenu = filterMenuItems(reconciledMenu, { search, category, maxPrice, popularOnly })
   const resultCount = filteredMenu.reduce((total, section) => total + section.items.length, 0)
 
-  // When the category has not successfully loaded, its items are absent from
-  // `filteredMenu`. We render a category-level notice (loading / error+Retry /
-  // empty) in the Original Tacos slot whenever that category is in view — i.e. the
-  // category selection is All or Original Tacos — REGARDLESS of search, maximum
-  // price, or popular-only filters. The notice reports category availability, not a
-  // filter match, so an active search/price/popular filter must NOT hide it (that
-  // would hide Retry during a failure). The unloaded/unavailable tacos stay excluded
-  // from the matching results (no static fallback); the notice is separate from the
-  // matching-item count. When another category is selected, the notice is hidden.
-  const tacosPending = tacos.status !== 'success'
-  const tacosCategoryVisible = category === 'all' || category === ORIGINAL_TACOS
-  const showTacosNotice = tacosPending && tacosCategoryVisible
+  // Keep Retry visible even when search, price, or popularity filters are active.
+  const unavailableCategories = [
+    { name: ORIGINAL_TACOS, state: tacos },
+    { name: BURRITOS, state: burritos },
+  ].filter(({ name, state }) =>
+    state.status !== 'success' && (category === 'all' || category === name),
+  )
 
   function clearFilters() {
     setSearch('')
@@ -179,9 +169,14 @@ function MenuPage() {
           ? `${resultCount} matching ${resultCount === 1 ? 'item' : 'items'}`
           : 'All menu categories'}
       </p>
-      {(filteredMenu.length || showTacosNotice) ? <div className="menuList">
-        {showTacosNotice && <OriginalTacosNotice status={tacos.status} onRetry={tacos.retry} />}
-        {filteredMenu.map(section => <MenuSection key={section.category} section={section} />)}
+      {(filteredMenu.length || unavailableCategories.length) ? <div className="menuList">
+        {menu.map(section => {
+          const unavailable = unavailableCategories.find(entry => entry.name === section.category)
+          if (unavailable) return <MenuCategoryNotice key={section.category}
+            categoryName={section.category} status={unavailable.state.status} onRetry={unavailable.state.retry} />
+          const filtered = filteredMenu.find(entry => entry.category === section.category)
+          return filtered ? <MenuSection key={section.category} section={filtered} /> : null
+        })}
       </div> : <p className="emptyMessage">No dishes match these filters. Try changing your search, price, or category, or clear the filters.</p>}
     </section>
   </div>
