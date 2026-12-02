@@ -991,8 +991,7 @@ this checkpoint.
 - **No shared-database before/after regression snapshot.** The existing-category
   before/after row-to-JSON snapshots live in the isolated private-cluster harness
   (`verify_f5_kids.sh`, upgrade path) — they were not run against shared Supabase.
-- **No new permission / access-control audit** was performed in this rollout; the
-  preflight only noted "access controls unchanged" as a read-only observation.
+- **No new permission/access-control audit** was performed during this rollout.
 
 ## Status
 - **Backend (Feature 5): verified end-to-end** — migrations applied + tracked
