@@ -793,3 +793,63 @@ Staged Favorites files scanned (0010 seed, preflight, verify_f4_*, spec docs,
 verification record). No credentials, connection strings, tokens, or secrets. The
 preflight uses placeholders only; `server/.env` and `vite.override.config.mjs` remain
 git-ignored and were never read or printed.
+
+---
+
+# Feature 4 — Favorites shared Supabase rollout: COMPLETED (user-executed)
+
+Performed by the migration **operator** against the shared Supabase dev DB over the
+verified-TLS session-pooler connection, after the read-only preflight and dry-run
+confirmed the expected pre-rollout baseline. These are **user-executed** results
+reported back, not automated checks run from this checkpoint.
+
+## Preflight (read-only, operator) — PASSED
+- Ran `preflight_0010_readonly.sql` inside an enforced read-only transaction.
+- Ledger was exactly **0001–0009** (0010 absent).
+- **No Favorites id collisions** — the menu_item / item_variant / modifier_group /
+  modifier_option / variant_modifier_group id checks (preflight §B–§F) all returned
+  zero rows.
+- Sampled **Original Tacos and Burritos baselines matched** (preflight §G/§H: Taco
+  Suave 525 / double-meat 150; Burrito Grande 1349 / burrito-steak double-portion 299).
+
+## Migration apply + ledger (operator)
+- Applied `0010_seed_favorites.sql` via the runner (atomic with its ledger INSERT).
+- Ledger now contains **0001–0010** (all ten recorded).
+- Follow-up `run_migrations.sh --dry-run` **SKIPPED all ten** migrations (nothing left
+  to apply) — confirms idempotency and a complete ledger prefix.
+
+## Post-rollout catalog (read-only SELECT, operator)
+- **Nine Favorites** present with the confirmed base prices (Shrimp Cocktail 2299,
+  Fajitas 1899, Chimichanga 1349, Taquitos 1049, Quesadilla Deluxe 1049, Quesadilla
+  Supreme 1349, Mexican Nachos 1199, Chicken Nachos 1449, Torta 1199).
+- Expected **modifier-group counts** per item (Shrimp Cocktail none; the protein-choice
+  items one required group; Quesadilla Deluxe two groups — tortilla prep + add-on;
+  Supreme/Mexican Nachos/Chicken Nachos one optional group each).
+
+## Live API check — USER-PERFORMED (distinct from automated/browser tests)
+- The user opened **`GET /api/menu/categories/favorites`** against the live backend
+  and supplied a **screenshot** showing all **nine** Favorites items and the confirmed
+  **modifier / doublePortion** data in the JSON response.
+- This is a **user-performed live-API observation**, NOT one of this repo's automated
+  checks. Keep it distinct from:
+  - **Automated tests** (run from the repo, no browser): `verify_d2_mapper.mjs` (pure
+    mapper), `verify_f4_http.mjs` / `verify_f2_http.mjs` / `verify_f3_http.mjs`
+    (injected HTTP, no DB/TLS), and `verify_f4_favorites.sh` (isolated private
+    cluster). These do not touch shared Supabase.
+  - **Frontend browser-interaction tests** (rendering, clicking modifiers, configured
+    totals in the UI): these are **NOT part of this check** and remain pending with the
+    Favorites frontend work (F1/F2).
+
+## Two distinct connections (do not conflate)
+- **Operator** (`postgres.<project_ref>`, session pooler, verify-full): applied 0010
+  and read the catalog. Used only for the rollout.
+- **Runtime** (`wana_menu_app`, read-only, verified TLS): what the backend uses to
+  serve the live `/api/menu/categories/favorites` response. No write path.
+
+## Status after rollout
+- **Backend (Feature 4): verified end-to-end** — migrations applied + tracked
+  (0001–0010), live endpoint serves the nine seeded Favorites; Tacos/Burritos
+  unaffected. Tasks B1–B6 and R1 complete.
+- **Frontend (Track F): NOT started** — F1 (multi-group inline rendering), F2
+  (per-option doublePortion pricing + removable optional selections) remain incomplete;
+  teammate-owned, dependent on the generalized Burritos frontend components.

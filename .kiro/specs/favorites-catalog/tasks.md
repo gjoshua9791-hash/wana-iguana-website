@@ -163,7 +163,7 @@ meat/veggies/seafood under one `max 1` control (mutual exclusion from `max_selec
 
 ### Track R — Operator rollout (shared Supabase)
 
-- [ ] 10. R1 — 🔧 Apply `0010` to shared Supabase (operator, tracked)
+- [x] 10. R1 — 🔧 Apply `0010` to shared Supabase (operator, tracked) — DONE (user-executed)
 Per design §7: preflight (read-only) → dry-run → apply. Seed-only, so no
 schema-before-code hazard.
 - **AC refs:** rollout
@@ -172,8 +172,14 @@ schema-before-code hazard.
 - **Done when:** `preflight_0010_readonly.sql` shows the expected pre-rollout baseline;
   dry-run shows SKIP `0001`–`0009` / APPLY `0010`; a real run records `0010` (ledger =
   `0001`–`0010`); a read-only SELECT confirms the seeded rows; access controls unchanged.
-- **Manual step?** 🔧 Yes — the **operator** applies this to shared Supabase. **Not in
-  planning; not authorized by this document.**
+- **Manual step?** 🔧 Yes — the **operator** applied this to shared Supabase.
+- **Result (user-executed):** preflight passed (ledger 0001–0009, no Favorites
+  collisions, Tacos/Burritos baselines matched); 0010 applied, ledger now 0001–0010;
+  follow-up dry-run skipped all ten; post-rollout SELECT returned nine Favorites with
+  confirmed base prices and expected modifier-group counts; user opened
+  `/api/menu/categories/favorites` (live API check) and confirmed all nine items with
+  the expected modifier/doublePortion data via screenshot. Recorded in
+  `server/VERIFICATION.md` (Feature 4 — shared Supabase rollout).
 
 ---
 
