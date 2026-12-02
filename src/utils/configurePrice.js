@@ -1,45 +1,48 @@
-/**
- * Pure helpers for the MenuItemCard selection/price rules (Feature 2). Kept
- * separate from the component so they are unit-testable directly (the component
- * imports and uses these exact functions — not a re-implementation).
- *
- * All amounts are integer cents.
- */
+/** Return the one allowed second-portion charge for a selected option. */
+export function doubleCharge(group, selectedOptionId) {
+  const option = group?.options?.find(entry => entry.id === selectedOptionId)
+  if (!option) return null
+  // Per-option pricing takes precedence even if a legacy group charge exists.
+  if (option.doublePortion != null) {
+    return { priceDeltaCents: option.doublePortion.priceDeltaCents, label: 'Double this' }
+  }
+  if (group.doubleMeat != null && option.doubleMeatAvailable === true) {
+    return { priceDeltaCents: group.doubleMeat.priceDeltaCents, label: 'Double meat' }
+  }
+  return null
+}
 
-/**
- * Is double meat offerable for the current selection?
- * Requires BOTH: the group carries a non-null `doubleMeat` surcharge, AND the
- * selected option exists and has `doubleMeatAvailable === true`.
- */
+/** Legacy taco helper retained for existing taco tests and callers. */
 export function doubleMeatOffered(group, selectedOptionId) {
-  if (!group || !group.doubleMeat) return false
-  const opt = group.options?.find(o => o.id === selectedOptionId)
-  return opt?.doubleMeatAvailable === true
+  return Boolean(group?.doubleMeat && group.options?.find(o => o.id === selectedOptionId)?.doubleMeatAvailable)
 }
 
-/**
- * The next double-meat checkbox state after selecting `optionId`. Switching to an
- * option that cannot take double meat clears it; switching to an eligible meat does
- * NOT auto-enable it (the user must opt in again) — so the only transition that
- * changes the flag here is clearing it to false when the option is ineligible.
- */
 export function doubleMeatAfterSelect(group, optionId, currentDoubleMeat) {
-  const opt = group?.options?.find(o => o.id === optionId)
-  if (!opt || opt.doubleMeatAvailable !== true) return false
-  return currentDoubleMeat
+  return doubleMeatOffered(group, optionId) ? currentDoubleMeat : false
 }
 
-/**
- * Configured price in integer cents:
- *   base + selected option delta + (eligible, checked double-meat surcharge).
- * Double meat only contributes when it is offerable AND checked. Returns null if
- * there is no base price.
- */
-export function configuredPriceCents(group, basePriceCents, selectedOptionId, doubleMeatChecked) {
-  if (typeof basePriceCents !== 'number' || !Number.isFinite(basePriceCents)) return null
-  const opt = group?.options?.find(o => o.id === selectedOptionId) ?? null
-  const optionDelta = opt?.priceDeltaCents ?? 0
-  const dmActive = doubleMeatChecked && doubleMeatOffered(group, selectedOptionId)
-  const dmDelta = dmActive ? (group.doubleMeat.priceDeltaCents ?? 0) : 0
-  return basePriceCents + optionDelta + dmDelta
+/** The live card, dialog and cart all use this same integer-cents calculation. */
+export function configuredMenuPriceCents(apiItem, selections = {}, doubles = {}) {
+  const base = apiItem?.basePriceCents
+  if (!Number.isSafeInteger(base) || base < 0) return null
+  let total = base
+  for (const group of apiItem.modifierGroups ?? []) {
+    const ids = [...new Set(selections[group.id] ?? [])]
+    for (const id of ids) {
+      const option = group.options?.find(entry => entry.id === id)
+      if (option) total += option.priceDeltaCents
+    }
+    if (ids.length === 1 && doubles[group.id]) {
+      total += doubleCharge(group, ids[0])?.priceDeltaCents ?? 0
+    }
+  }
+  return total
+}
+
+/** Compatibility helper for the single-group Original Tacos price tests. */
+export function configuredPriceCents(group, basePriceCents, selectedOptionId, doubleChecked) {
+  const apiItem = { basePriceCents, modifierGroups: group ? [group] : [] }
+  const selections = group && selectedOptionId ? { [group.id]: [selectedOptionId] } : {}
+  const doubles = group ? { [group.id]: doubleChecked } : {}
+  return configuredMenuPriceCents(apiItem, selections, doubles)
 }

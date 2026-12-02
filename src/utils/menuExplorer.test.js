@@ -38,3 +38,26 @@ test('database burritos replace static items and retain only local presentation 
   assert.deepEqual(menuWithCategory(menu, { status: 'error', items: [] }, 'Burritos')
     .find(section => section.category === 'Burritos').items, [])
 })
+
+test('Favorites use API items and keep their own loading, error and filtered states', () => {
+  const api = { status: 'success', items: [{
+    id: 'quesadilla-deluxe', name: 'Quesadilla Deluxe', description: 'Fresh description',
+    basePriceCents: 1049, modifierGroups: [{ id: 'addon', minSelect: 0, maxSelect: 1,
+      options: [{ id: 'steak', name: 'Steak', priceDeltaCents: 299 }] }],
+  }] }
+  const loaded = menuWithCategory(menu, api, 'Favorites')
+  const favorites = loaded.find(section => section.category === 'Favorites')
+  assert.equal(favorites.items.length, 1)
+  assert.equal(favorites.items[0].popular, true)
+  assert.equal(favorites.items[0].description, 'Fresh description')
+  assert.equal(favorites.items[0].price, '$10.49')
+  assert.equal(favorites.items[0].apiItem.modifierGroups[0].id, 'addon')
+  assert.deepEqual(filterMenuItems(loaded, { search: 'quesadilla', category: 'Favorites', maxPrice: '15' })
+    .flatMap(section => section.items).map(item => item.id), ['quesadilla-deluxe'])
+  for (const status of ['loading', 'empty', 'error']) {
+    const unavailable = menuWithCategory(menu, { status, items: [] }, 'Favorites')
+    assert.deepEqual(unavailable.find(section => section.category === 'Favorites').items, [])
+    assert.equal(unavailable.find(section => section.category === 'Burritos').items.length,
+      menu.find(section => section.category === 'Burritos').items.length)
+  }
+})

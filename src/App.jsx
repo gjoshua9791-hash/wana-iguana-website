@@ -14,6 +14,7 @@ import { categoryId } from './utils/categoryId'
 
 const ORIGINAL_TACOS = 'Original Tacos'
 const BURRITOS = 'Burritos'
+const FAVORITES = 'Favorites'
 
 const specials = menu.find(section => section.category === 'Wana Specials')
 
@@ -95,15 +96,15 @@ function MenuPage() {
   const [category, setCategory] = useState('all')
   const [maxPrice, setMaxPrice] = useState('any')
   const [popularOnly, setPopularOnly] = useState(false)
-  // The API supplies both categories' items, prices, and customization groups.
+  // The API supplies these categories' items, prices, and customization groups.
   const tacos = useMenuCategory('original-tacos')
   const burritos = useMenuCategory('burritos')
+  const favorites = useMenuCategory('favorites')
 
   const filtersActive = Boolean(search.trim()) || category !== 'all' || maxPrice !== 'any' || popularOnly
   const reconciledMenu = menuWithCategory(
-    menuWithCategory(menu, tacos, ORIGINAL_TACOS),
-    burritos,
-    BURRITOS,
+    menuWithCategory(menuWithCategory(menu, tacos, ORIGINAL_TACOS), burritos, BURRITOS),
+    favorites, FAVORITES,
   )
   const filteredMenu = filterMenuItems(reconciledMenu, { search, category, maxPrice, popularOnly })
   const resultCount = filteredMenu.reduce((total, section) => total + section.items.length, 0)
@@ -112,6 +113,7 @@ function MenuPage() {
   const unavailableCategories = [
     { name: ORIGINAL_TACOS, state: tacos },
     { name: BURRITOS, state: burritos },
+    { name: FAVORITES, state: favorites },
   ].filter(({ name, state }) =>
     state.status !== 'success' && (category === 'all' || category === name),
   )

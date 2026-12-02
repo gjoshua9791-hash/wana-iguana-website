@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { basePrice, configureItem } from './cart'
-import { doubleMeatOffered } from '../utils/configurePrice'
+import { configuredMenuPriceCents, doubleCharge } from '../utils/configurePrice'
 import { formatCents } from '../utils/formatPrice'
 
 export default function CartDialog({ item, initial, initialAdded, onAdd, onClose }) {
@@ -10,7 +10,7 @@ export default function CartDialog({ item, initial, initialAdded, onAdd, onClose
   const [doubles, setDoubles] = useState(initial.doubles ?? {})
   const [added, setAdded] = useState(initialAdded ?? null)
   const [error, setError] = useState('')
-  const groups = item.apiItem?.modifierGroups ?? []
+  const groups = (item.apiItem?.modifierGroups ?? []).filter(group => group.options?.length)
   useEffect(() => {
     const node = dialog.current
     const trigger = document.activeElement
@@ -20,21 +20,16 @@ export default function CartDialog({ item, initial, initialAdded, onAdd, onClose
   useEffect(() => { if (added) heading.current?.focus() }, [added])
 
   function choose(group, id, checked) {
-    const next = group.maxSelect === 1 ? [id] : checked
+    const next = id == null ? [] : group.maxSelect === 1 ? [id] : checked
       ? [...(selections[group.id] ?? []), id]
       : (selections[group.id] ?? []).filter(value => value !== id)
     setSelections(current => ({ ...current, [group.id]: next }))
-    if (next.length !== 1 || !doubleMeatOffered(group, next[0])) {
-      setDoubles(current => ({ ...current, [group.id]: false }))
-    }
+    setDoubles(current => ({ ...current, [group.id]: false }))
     setError('')
   }
-  let preview = basePrice(item)
-  for (const group of groups) {
-    const ids = selections[group.id] ?? []
-    for (const option of group.options) if (ids.includes(option.id)) preview += option.priceDeltaCents
-    if (ids.length === 1 && doubles[group.id] && doubleMeatOffered(group, ids[0])) preview += group.doubleMeat.priceDeltaCents
-  }
+  const preview = item.apiItem
+    ? configuredMenuPriceCents(item.apiItem, selections, doubles)
+    : basePrice(item)
   function apply(event) {
     event.preventDefault()
     try {
@@ -63,19 +58,24 @@ export default function CartDialog({ item, initial, initialAdded, onAdd, onClose
       {groups.length === 0 && <p>No selectable options are available for this item. Add the listed version to your cart.</p>}
       {groups.map(group => {
         const ids = selections[group.id] ?? []
-        const offered = ids.length === 1 && doubleMeatOffered(group, ids[0])
+        const charge = ids.length === 1 ? doubleCharge(group, ids[0]) : null
         return <fieldset className="cartOptions" key={group.id}>
           <legend>{group.label} {group.minSelect > 0 ? '(required)' : '(optional)'}</legend>
           <p className="cartHint">Choose {group.minSelect === group.maxSelect ? group.minSelect : `${group.minSelect}–${group.maxSelect}`}.</p>
+          {group.minSelect === 0 && group.maxSelect === 1 && <label>
+            <input type="radio" name={group.id} checked={ids.length === 0}
+              onChange={() => choose(group, null, false)} />
+            <span>None</span>
+          </label>}
           {group.options.map(option => <label key={option.id}>
             <input type={group.maxSelect === 1 ? 'radio' : 'checkbox'} name={group.id} checked={ids.includes(option.id)}
               onChange={event => choose(group, option.id, event.target.checked)} />
             <span>{option.name}</span>
             {option.priceDeltaCents !== 0 && <span>{option.priceDeltaCents > 0 ? '+' : ''}{formatCents(option.priceDeltaCents)}</span>}
           </label>)}
-          {offered && <label><input type="checkbox" checked={Boolean(doubles[group.id])}
+          {charge && <label><input type="checkbox" checked={Boolean(doubles[group.id])}
             onChange={event => setDoubles(current => ({ ...current, [group.id]: event.target.checked }))} />
-            <span>Double meat</span><span>+{formatCents(group.doubleMeat.priceDeltaCents)}</span></label>}
+            <span>{charge.label}</span><span>+{formatCents(charge.priceDeltaCents)}</span></label>}
         </fieldset>
       })}
       {item.cartNote && <p>{item.cartNote}</p>}

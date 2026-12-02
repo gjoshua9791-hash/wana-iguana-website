@@ -51,3 +51,46 @@ test('session cart survives reload and ignores corrupt storage', async () => {
   assert.deepEqual(readCart(blocked), [])
   assert.doesNotThrow(() => saveCart(blocked, [line]))
 })
+
+test('Favorites totals, optional clear, and second-portion prices reach cart lines', () => {
+  const deluxe = { name: 'Quesadilla Deluxe', apiItem: { id: 'quesadilla-deluxe',
+    variantId: 'quesadilla-deluxe-base', basePriceCents: 1049, modifierGroups: [
+      { id: 'deluxe-tortilla', label: 'Choose a tortilla', minSelect: 1, maxSelect: 1,
+        doubleMeat: null, options: [{ id: 'flour', name: 'Flour', priceDeltaCents: 0, doublePortion: null }] },
+      { id: 'quesadilla-addon', label: 'Add one', minSelect: 0, maxSelect: 1,
+        doubleMeat: null, options: [
+          { id: 'steak', name: 'Steak', priceDeltaCents: 299, doublePortion: { priceDeltaCents: 299 } },
+          { id: 'shrimp', name: 'Shrimp', priceDeltaCents: 349, doublePortion: { priceDeltaCents: 349 } },
+          { id: 'veggies', name: 'Veggies', priceDeltaCents: 250, doublePortion: null },
+        ] },
+    ] } }
+  assert.throws(() => configureItem(deluxe), /Please select/)
+  const tortilla = { 'deluxe-tortilla': ['flour'] }
+  assert.equal(configureItem(deluxe, { ...tortilla, 'quesadilla-addon': ['steak'] },
+    { 'quesadilla-addon': true }).unitCents, 1647)
+  assert.equal(configureItem(deluxe, { ...tortilla, 'quesadilla-addon': ['shrimp'] },
+    { 'quesadilla-addon': true }).unitCents, 1747)
+  assert.equal(configureItem(deluxe, { ...tortilla, 'quesadilla-addon': [] },
+    { 'quesadilla-addon': true }).unitCents, 1049)
+  assert.throws(() => configureItem(deluxe, { ...tortilla, 'quesadilla-addon': ['steak', 'veggies'] }), /Please select/)
+})
+
+test('Fajitas and Burritos use option-specific double portions while tacos retain fallback', () => {
+  const makeItem = (name, basePriceCents, group) => ({ name, apiItem: {
+    id: name, variantId: 'base', basePriceCents, modifierGroups: [group],
+  } })
+  const fajitas = makeItem('Fajitas', 1899, { id: 'protein', label: 'Choose one',
+    minSelect: 1, maxSelect: 1, doubleMeat: null,
+    options: [{ id: 'shrimp', name: 'Shrimp', priceDeltaCents: 350,
+      doublePortion: { priceDeltaCents: 349 } }] })
+  assert.equal(configureItem(fajitas, { protein: ['shrimp'] }, { protein: true }).unitCents, 2598)
+  const burrito = makeItem('Grande', 1349, { id: 'burrito-protein', label: 'Choose one',
+    minSelect: 1, maxSelect: 1, doubleMeat: null, options: [
+      { id: 'steak', name: 'Steak', priceDeltaCents: 0,
+        doublePortion: { priceDeltaCents: 299 } },
+      { id: 'veggies', name: 'Veggies', priceDeltaCents: 0, doublePortion: null },
+    ] })
+  assert.equal(configureItem(burrito, { 'burrito-protein': ['steak'] }, { 'burrito-protein': true }).unitCents, 1648)
+  assert.equal(configureItem(burrito, { 'burrito-protein': ['veggies'] }, { 'burrito-protein': true }).unitCents, 1349)
+  assert.equal(configureItem(item, { protein: ['chicken'] }, { protein: true }).unitCents, 675)
+})
