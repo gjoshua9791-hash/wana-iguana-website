@@ -719,3 +719,285 @@ back, not automated checks run from this checkpoint.
   `frontend-handoff.md`. Intentionally left incomplete.
 - No backend restart/deploy, merge, or deploy performed as part of this checkpoint
   beyond what the operator did to apply the rollout.
+
+---
+
+# Feature 4 — Favorites category: BACKEND verification (checkpoint)
+
+Backend-only checkpoint on `feature/favorites-catalog` (branched from the Burritos
+backend checkpoint). Frontend is reserved for the teammate and depends on the
+generalized Burritos frontend components (design §5). No frontend source or root
+frontend config was touched. No shared Supabase migration was run.
+
+## What changed (additive)
+- `0010_seed_favorites.sql` — seeds the nine Favorites items, base prices, the four
+  required protein-choice groups (`fajitas-protein`, `chimichanga-protein`,
+  `taquitos-protein`, `torta-protein`), the optional add-on groups
+  (`quesadilla-addon` shared by Deluxe+Supreme, `nachos-addon`,
+  `chicken-nachos-extra`), the zero-cost `deluxe-tortilla` prep group, and per-option
+  `double_portion_price_delta_cents`. Reuses the existing schema + the 0008 column;
+  no new column.
+- `run_migrations.sh` — fixed list extended to 0001–0010.
+- `README.md` — apply-order table row for 0010.
+- `verify_d2_mapper.mjs` — Favorites mapper cases (plain item, multi-group item,
+  per-option doublePortion present/null); taco/burrito cases unchanged.
+- `verify_f4_http.mjs` (new) — injected HTTP test of the real route+mapper.
+- `verify_f4_favorites.sh` (new) — isolated private-cluster migration harness.
+- `preflight_0010_readonly.sql` (new) — read-only operator preflight.
+
+## What each check exercises (do not conflate)
+- `verify_d2_mapper.mjs` — PURE mapper unit test (no DB, no HTTP). **15 passed.**
+- `verify_f4_http.mjs` — INJECTED HTTP test over a local TCP listener using fake
+  query fns; NOT a DB or TLS test. **10 passed.**
+- `verify_f2_http.mjs` / `verify_f3_http.mjs` — unchanged regression. **9 / 10 passed.**
+- `verify_f4_favorites.sh` — LIVE migration test against a PRIVATE, DISPOSABLE
+  PostgreSQL cluster (its own initdb'd PGDATA on a unique loopback port; never
+  Supabase, never the retained :5432 cluster). **User-executed — see below.**
+
+## Isolated-cluster result — `verify_f4_favorites.sh` (user-executed)
+Run by the user against a private disposable cluster; results reported back:
+
+- **PostgreSQL 18.6**, private disposable cluster (dedicated `initdb` PGDATA on a
+  unique loopback port; cluster identity verified by `show port` + `show
+  data_directory` before any CREATE/migration).
+- **Fresh installation (PATH A):** the real runner applied **0001–0010**; ledger =
+  0001..0010; all Favorites assertions passed (nine items + base prices; required
+  protein groups incl. Fajitas shrimp +350/dp349; add-on groups with meats 299/dp299,
+  extra veggies 250/NULL, quesadilla seafood 349/dp349; Mexican Nachos no seafood;
+  Chicken Nachos extra chicken 299/NULL; zero-cost tortilla prep; limits 1/1 protein
+  + prep, 0/1 add-ons).
+- **Upgrade (PATH B):** starting from 0001–0009 applied, the runner **SKIPPED
+  0001–0009 and APPLIED only 0010**; ledger = 0001..0010; the same Favorites
+  assertions passed.
+- **Tacos/Burritos regression:** full before/after snapshots on the upgrade path —
+  **items, variants, modifier groups, options, and links — all unchanged** by 0010.
+- **Idempotency:** a repeat runner run applied **nothing**.
+- **Teardown:** the private cluster **stopped successfully** (confirmed down), its
+  **PGDATA was removed**, and the harness exited with **final code 0**.
+
+## Rollout dependency (operator, later; NOT executed here)
+0010 is a seed only (no new column), so there is no schema-before-code hazard. Order
+(design §7): read-only preflight `preflight_0010_readonly.sql` → dry-run → apply 0010.
+Task R1 (operator rollout to shared Supabase) is **NOT done**.
+
+## Status
+- **Backend (Feature 4): verified** — seed authored, runner/README updated, mapper +
+  injected HTTP green, isolated-cluster fresh+upgrade passed with Tacos/Burritos
+  regression intact. Tasks B1–B6 complete.
+- **Operator rollout (R1): NOT started** — shared Supabase untouched.
+- **Frontend (Track F): NOT started** — teammate-owned; depends on the generalized
+  Burritos frontend components.
+
+## Secret-leak scan — CLEAN
+Staged Favorites files scanned (0010 seed, preflight, verify_f4_*, spec docs,
+verification record). No credentials, connection strings, tokens, or secrets. The
+preflight uses placeholders only; `server/.env` and `vite.override.config.mjs` remain
+git-ignored and were never read or printed.
+
+---
+
+# Feature 4 — Favorites shared Supabase rollout: COMPLETED (user-executed)
+
+Performed by the migration **operator** against the shared Supabase dev DB over the
+verified-TLS session-pooler connection, after the read-only preflight and dry-run
+confirmed the expected pre-rollout baseline. These are **user-executed** results
+reported back, not automated checks run from this checkpoint.
+
+## Preflight (read-only, operator) — PASSED
+- Ran `preflight_0010_readonly.sql` inside an enforced read-only transaction.
+- Ledger was exactly **0001–0009** (0010 absent).
+- **No Favorites id collisions** — the menu_item / item_variant / modifier_group /
+  modifier_option / variant_modifier_group id checks (preflight §B–§F) all returned
+  zero rows.
+- Sampled **Original Tacos and Burritos baselines matched** (preflight §G/§H: Taco
+  Suave 525 / double-meat 150; Burrito Grande 1349 / burrito-steak double-portion 299).
+
+## Migration apply + ledger (operator)
+- Applied `0010_seed_favorites.sql` via the runner (atomic with its ledger INSERT).
+- Ledger now contains **0001–0010** (all ten recorded).
+- Follow-up `run_migrations.sh --dry-run` **SKIPPED all ten** migrations (nothing left
+  to apply) — confirms idempotency and a complete ledger prefix.
+
+## Post-rollout catalog (read-only SELECT, operator)
+- **Nine Favorites** present with the confirmed base prices (Shrimp Cocktail 2299,
+  Fajitas 1899, Chimichanga 1349, Taquitos 1049, Quesadilla Deluxe 1049, Quesadilla
+  Supreme 1349, Mexican Nachos 1199, Chicken Nachos 1449, Torta 1199).
+- Expected **modifier-group counts** per item (Shrimp Cocktail none; the protein-choice
+  items one required group; Quesadilla Deluxe two groups — tortilla prep + add-on;
+  Supreme/Mexican Nachos/Chicken Nachos one optional group each).
+
+## Live API check — USER-PERFORMED (distinct from automated/browser tests)
+- The user opened **`GET /api/menu/categories/favorites`** against the live backend
+  and supplied a **screenshot** showing all **nine** Favorites items and the confirmed
+  **modifier / doublePortion** data in the JSON response.
+- This is a **user-performed live-API observation**, NOT one of this repo's automated
+  checks. Keep it distinct from:
+  - **Automated tests** (run from the repo, no browser): `verify_d2_mapper.mjs` (pure
+    mapper), `verify_f4_http.mjs` / `verify_f2_http.mjs` / `verify_f3_http.mjs`
+    (injected HTTP, no DB/TLS), and `verify_f4_favorites.sh` (isolated private
+    cluster). These do not touch shared Supabase.
+  - **Frontend browser-interaction tests** (rendering, clicking modifiers, configured
+    totals in the UI): these are **NOT part of this check** and remain pending with the
+    Favorites frontend work (F1/F2).
+
+## Two distinct connections (do not conflate)
+- **Operator** (`postgres.<project_ref>`, session pooler, verify-full): applied 0010
+  and read the catalog. Used only for the rollout.
+- **Runtime** (`wana_menu_app`, read-only, verified TLS): what the backend uses to
+  serve the live `/api/menu/categories/favorites` response. No write path.
+
+## Status after rollout
+- **Backend (Feature 4): verified end-to-end** — migrations applied + tracked
+  (0001–0010), live endpoint serves the nine seeded Favorites; Tacos/Burritos
+  unaffected. Tasks B1–B6 and R1 complete.
+- **Frontend (Track F): NOT started** — F1 (multi-group inline rendering), F2
+  (per-option doublePortion pricing + removable optional selections) remain incomplete;
+  teammate-owned, dependent on the generalized Burritos frontend components.
+
+---
+
+# Feature 5 — Kids Menu category: BACKEND verification (checkpoint)
+
+Backend-only checkpoint on `feature/kids-menu-catalog` (branched from the Favorites
+backend checkpoint). Frontend is reserved for the teammate and reuses the generalized
+Burritos/Favorites components. No frontend source or root frontend config was touched.
+No shared Supabase migration was run.
+
+## What changed (additive)
+- `0011_seed_kids_menu.sql` — seeds the four Kids meals (999 each), the shared required
+  side group (rice+beans / double rice / double beans 0, fries +99), the shared required
+  drink group (12 drinks + No Drink, all 0; no bottled water/Gatorade/Jarritos), the
+  per-item protein (`kids-mini-taco-protein`), taquitos (`kids-taquitos-choice`), and
+  tortilla (`kids-quesadilla-tortilla`) choices, and the shared optional +199 meat
+  add-on (`kids-meat-addon`, #3/#4). Reuses the existing schema; no new column.
+  Structure: 4 items, 4 variants, 6 groups, 30 options, 13 links; every option
+  `double_meat_available=FALSE`/`double_portion` NULL, every link
+  `double_meat_price_delta_cents` NULL.
+- `run_migrations.sh` — fixed list extended to 0001–0011.
+- `README.md` — apply-order table row for 0011.
+- `verify_d2_mapper.mjs` — Kids mapper cases (four-group item; required protein item);
+  taco/burrito/favorites cases unchanged.
+- `verify_f5_http.mjs` (new) — injected HTTP test of the real route+mapper.
+- `verify_f5_kids.sh` (new) — isolated private-cluster migration harness.
+- `preflight_0011_readonly.sql` (new) — read-only operator preflight.
+
+## What each check exercises (do not conflate)
+- `verify_d2_mapper.mjs` — PURE mapper unit test (no DB, no HTTP). **17 passed.**
+- `verify_f5_http.mjs` — INJECTED HTTP test over a local TCP listener using fake query
+  fns; NOT a DB or TLS test. **9 passed.**
+- `verify_f2_http.mjs` / `verify_f3_http.mjs` / `verify_f4_http.mjs` — unchanged
+  regression. **9 / 10 / 10 passed.**
+- `verify_f5_kids.sh` — LIVE migration test against a PRIVATE, DISPOSABLE PostgreSQL
+  cluster (its own initdb'd PGDATA on a unique loopback port; never Supabase, never the
+  retained :5432 cluster; fail-safe teardown). **User-executed — see below.**
+
+## Automated checks run at this checkpoint (repo, no DB)
+Backend `npm run build` + `npm run lint`: clean. Frontend `npm run build` +
+`npm run lint` + `node --test 'src/**/*.test.js'`: clean (23/23). Mapper/injected-HTTP
+results above. (`verify_d1_connection.mjs` / `verify_d3_timeout.mjs` deliberately NOT
+run — they connect/are connection-shaped.)
+
+## Isolated-cluster result — `verify_f5_kids.sh` (USER-EXECUTED)
+Run by the user on **PostgreSQL 18.6** against a private disposable cluster; output
+reviewed by ChatGPT. Results reported back:
+
+- **Fresh install (PATH A):** the real runner applied **0001–0011**; ledger =
+  0001..0011; all Kids assertions passed (four meals at 999; shared side group
+  rice/double rice/double beans 0 + fries +99; shared drink group 13 options all 0 incl.
+  No Drink, no bottled water/Gatorade/Jarritos; Mini Taco required 4-meat protein; Two
+  Taquitos required 3-option choice; Quesadilla required free flour/corn tortilla +
+  optional +199 add-on; Bean & Cheese Burrito optional +199 add-on; required 1/1 for
+  side/drink/protein/taquitos/tortilla and 0/1 for the add-on; shared groups reused
+  across the right items; no seafood/grilled veggies/doubling; price checks
+  999 / 1098 fries / 1198 meat / 1297 meat+fries).
+- **Upgrade (PATH B):** starting from 0001–0010 applied, the runner **SKIPPED 0001–0010
+  and APPLIED only 0011**; ledger = 0001..0011; the same Kids assertions passed.
+- **Regression:** full before/after row-to-JSON snapshots on the upgrade path —
+  **Original Tacos, Burritos, AND Favorites items, variants, groups, options, and links
+  all unchanged** by 0011.
+- **Idempotency:** a repeat runner run applied **nothing**.
+- **Teardown:** the private cluster shutdown was **confirmed**, the temporary PGDATA was
+  **removed**, and the harness exited with **code 0**.
+
+### Successful Mac command + the TMPDIR note
+```
+TMPDIR=/tmp F5_ALLOW_PRIVATE_CLUSTER=1 bash server/migrations/verify_f5_kids.sh
+```
+The **initial attempt failed before any test database/migration** because the default
+macOS temporary directory produced a Unix-domain socket path exceeding PostgreSQL's
+103-byte `sockaddr_un` limit (the cluster could not start). The harness's fail-safe
+teardown handled it correctly — **cleanup succeeded** and nothing partial was left
+mutated. **Retrying with `TMPDIR=/tmp`** (a short socket path) passed end-to-end. **No
+harness redesign was needed** — this is an environment (socket-path length) constraint,
+documented here as the required invocation on macOS.
+
+## Rollout dependency (operator, later; NOT executed here)
+0011 is a seed only (no new column), so no schema-before-code hazard. Order (design §7):
+read-only preflight `preflight_0011_readonly.sql` → dry-run → apply 0011. Task R1
+(operator rollout to shared Supabase) is **NOT done**.
+
+## Status
+- **Backend (Feature 5): verified** — seed authored, runner/README updated, mapper +
+  injected HTTP green, isolated-cluster fresh+upgrade passed with Tacos/Burritos/
+  Favorites regression intact. Tasks B1–B6 complete.
+- **Operator rollout (R1): NOT started** — shared Supabase untouched.
+- **Frontend (Track F): NOT started** — F1/F2 teammate-owned, reuse the generalized
+  Burritos/Favorites components.
+
+## Secret-leak scan — CLEAN
+Staged Kids files scanned (0011 seed, preflight, verify_f5_*, spec docs, verification
+record). No credentials, connection strings, tokens, or secrets. The preflight uses
+placeholders only; `server/.env` and `vite.override.config.mjs` remain git-ignored and
+were never read or printed.
+
+---
+
+# Feature 5 — Kids Menu shared Supabase rollout: COMPLETED (user-executed)
+
+Performed by the migration **operator** against the shared Supabase dev DB over the
+verified-TLS session-pooler connection. These are **user-executed** results reported
+back (outputs and the live API JSON reviewed by ChatGPT), not automated checks run from
+this checkpoint.
+
+## Preflight (read-only, operator) — PASSED
+- Ran `preflight_0011_readonly.sql` as operator `postgres`.
+- Ledger was exactly **0001–0010** (0011 absent).
+- **No Kids id collisions** — the menu_item / item_variant / modifier_group /
+  modifier_option / variant_modifier_group id checks all returned zero rows.
+- The **displayed** Original Tacos / Burritos / Favorites baselines in the preflight
+  output matched expectations (a read-only SELECT comparison of the baseline rows the
+  preflight prints — NOT a full before/after regression snapshot of the shared DB, and
+  NOT a permission/access-control audit).
+
+## Dry-run + apply (operator)
+- Pre-rollout `run_migrations.sh --dry-run`: **SKIP 0001–0010, propose only 0011**,
+  exit 0.
+- Applied `0011_seed_kids_menu.sql` on **PostgreSQL 17.11**; the expected inserts
+  succeeded; ledger became **0001–0011**; exit 0.
+- Post-rollout `run_migrations.sh --dry-run`: **skipped all eleven** migrations, exit 0.
+
+## Live API check — USER-PERFORMED (API data, not browser rendering)
+- The user retrieved **`GET /api/menu/categories/kids-menu`** from the running backend
+  and reviewed the JSON: all **four meals at 999**; per-item modifier **group counts
+  3 / 3 / 4 / 3** (Mini Taco / Two Taquitos / Mini Quesadilla / Bean & Cheese Burrito);
+  correct choices and selection limits; **fries +99**; **optional meat +199 on #3/#4
+  only**; all **13 free drinks** (incl. No Drink); double-protein fields disabled
+  (`doubleMeat` null / `doubleMeatAvailable` false / `doublePortion` null).
+- This is an **API-data verification of the JSON response**, NOT a rendered-frontend or
+  browser-interaction test. The Kids frontend (F1/F2) is not implemented and was not
+  exercised.
+
+## Scope notes (what was NOT done)
+- **No shared-database before/after regression snapshot.** The existing-category
+  before/after row-to-JSON snapshots live in the isolated private-cluster harness
+  (`verify_f5_kids.sh`, upgrade path) — they were not run against shared Supabase.
+- **No new permission/access-control audit** was performed during this rollout.
+
+## Status
+- **Backend (Feature 5): verified end-to-end** — migrations applied + tracked
+  (0001–0011), live endpoint serves the four seeded Kids meals; Tacos/Burritos/Favorites
+  unaffected (per the isolated-cluster regression + preflight baseline match). Tasks
+  B1–B6 and R1 complete.
+- **Frontend (Track F): NOT started** — F1 (multi-group inline rendering) and F2
+  (per-option pricing + required/optional selection checks) remain incomplete;
+  teammate-owned, reusing the generalized Burritos/Favorites components.
