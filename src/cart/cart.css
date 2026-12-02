@@ -1,0 +1,29 @@
+.orderButton, .cartSecondary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .65rem 1.1rem; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; border: 2px solid #176b65; }
+.orderButton { background: #176b65; color: #fff; margin-top: .7rem; }
+.cartSecondary { background: #fffaf0; color: #164e49; }
+.orderButton:disabled, .quantityControls button:disabled { opacity: .5; cursor: not-allowed; }
+.cartDialog { width: min(540px, calc(100% - 2rem)); max-height: 85dvh; overflow: auto; box-sizing: border-box; border: 2px solid #63aba3; border-radius: 24px; padding: 2rem; color: #183f3b; background: #fffaf0; box-shadow: 0 20px 80px #123c3a44; }
+.cartDialog::backdrop { background: #103b3ad9; }
+.cartDialog h2 { margin: .5rem 2rem 1rem 0; font-size: 1.7rem; }
+.dialogClose { position: absolute; top: .5rem; right: .6rem; width: 44px; height: 44px; font: inherit; font-size: 1.8rem; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.cartOptions { border: 1px solid #75a79d; border-radius: 14px; margin: 1.2rem 0; padding: 1rem; }
+.cartOptions legend { font-weight: 700; }
+.cartOptions label { display: flex; align-items: center; gap: .65rem; padding: .65rem 0; cursor: pointer; }
+.cartOptions label span:last-child { margin-left: auto; }
+.cartOptions input { width: 20px; height: 20px; accent-color: #176b65; flex: 0 0 auto; }
+.cartActions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: stretch; margin-top: 1.3rem; }
+.cartActions .orderButton { margin-top: 0; }
+.cartPrice { font-weight: 700; font-size: 1.2rem; }
+.cartError { color: #a02318; font-weight: 600; }
+.cartHint { color: #49615c; font-size: .95rem; }
+.cartPage { max-width: 1080px; padding: 2rem 1.2rem 4rem; margin: auto; }
+.cartPage h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.cartEmpty, .cartSummary { border: 1px solid #89b8ac; padding: 1.5rem; border-radius: 20px; background: #fffaf0; margin: 1.5rem 0; }
+.cartLine { display: flex; flex-wrap: wrap; align-items: center; gap: 1.3rem; padding: 1.3rem 0; border-bottom: 1px solid #a9c7bd; }
+.cartLine > div:first-child { flex: 1 1 250px; }
+.cartLine h2 { margin: 0 0 .4rem; font-size: 1.3rem; }
+.cartLine p { margin: .3rem 0; }
+.quantityControls { display: flex; align-items: center; gap: .8rem; }
+.quantityControls button { min-width: 44px; min-height: 44px; font-size: 1.3rem; border-radius: 10px; border: 1px solid #176b65; background: #fffaf0; color: #164e49; cursor: pointer; }
+.cartSummary h2 { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+@media (max-width: 520px) { .cartDialog { padding: 1.3rem; } .cartActions > * { flex: 1 1 100%; } .navLinks { flex-wrap: wrap; } }

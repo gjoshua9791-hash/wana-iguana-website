@@ -1,3 +1,4 @@
+import AddToOrder from '../cart/AddToOrder'
 import { useId, useState } from 'react'
 import './MenuItemCard.css'
 import { formatCents } from '../utils/formatPrice'
@@ -131,7 +132,9 @@ export default function MenuItemCard({ item }) {
             )}
           </div>
         )}
+        <AddToOrder item={item} initial={{ selections: group && selectedOptionId ? { [group.id]: [selectedOptionId] } : {}, doubles: group ? { [group.id]: doubleMeat } : {} }} />
       </div>
     </article>
   )
 }
+
