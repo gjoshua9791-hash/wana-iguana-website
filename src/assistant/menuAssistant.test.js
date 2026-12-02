@@ -29,6 +29,31 @@ test('a named item and a category use menu values and navigate to that category'
   assert.deepEqual(answerMenuQuestion('whats in the burritos', [{ category: 'Burritos', items: [{ name: 'Fajita Burrito', description: 'Steak or chicken', price: '$15.49' }] }]).items.map(item => item.name), ['Fajita Burrito'])
 })
 
+test('category follow-up lists all items, asks which, then shows only that item’s known details', () => {
+  const burritos = [{ category: 'Burritos', items: [
+    { name: 'Fajita Burrito', description: 'Steak or chicken with peppers and onions.', price: '$15.49', apiItem: {
+      modifierGroups: [{ label: 'Choose one', options: [{ name: 'Steak' }, { name: 'Chicken' }] }],
+    } },
+    { name: 'Super Burrito', description: 'Shredded beef, beans, cheese, and guacamole.', price: '$13.49' },
+    { name: 'Bravo Burrito', description: 'Chicken with beans and avocado.', price: '$13.49' },
+    { name: 'Classic Burrito', description: 'Rice, beans, and cheese.', price: '$9.29' },
+    { name: 'Burrito Del Mar', description: 'Grilled shrimp with rice.', price: '$15.99' },
+    { name: 'Burrito Grande', description: 'Steak or chicken with rice.', price: '$13.49' },
+  ] }]
+  const first = answerMenuQuestion("What's in the burritos?", burritos)
+  assert.equal(first.mode, 'choose')
+  assert.equal(first.items.length, 6) // No five-result truncation for a category list.
+  assert.match(first.text, /which one/i)
+  const selected = answerMenuQuestion('the fajita one', burritos, first.nextContext)
+  assert.equal(selected.mode, 'detail')
+  assert.deepEqual(selected.items.map(item => item.name), ['Fajita Burrito'])
+  assert.equal(selected.items[0].description, 'Steak or chicken with peppers and onions.')
+  assert.deepEqual(selected.items[0].choices, [{ label: 'Choose one', options: ['Steak', 'Chicken'] }])
+  assert.equal(selected.nextContext, undefined)
+  assert.equal(answerMenuQuestion('2', burritos, first.nextContext).items[0].name, 'Super Burrito')
+  assert.equal(answerMenuQuestion('which one?', burritos, first.nextContext).mode, 'choose')
+})
+
 test('broad budgets show a mix of available categories', () => {
   const choices = [
     { category: 'Original Tacos', items: [

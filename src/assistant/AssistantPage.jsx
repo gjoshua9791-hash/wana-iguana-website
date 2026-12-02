@@ -11,6 +11,7 @@ const SUGGESTIONS = ['Popular dishes', 'Shrimp under $20', 'What burritos do you
 export default function AssistantPage() {
   const [messages, setMessages] = useState([STARTER])
   const [draft, setDraft] = useState('')
+  const [pendingContext, setPendingContext] = useState(null)
   const nextId = useRef(1)
   const tacos = useMenuCategory('original-tacos')
   const burritos = useMenuCategory('burritos')
@@ -25,7 +26,8 @@ export default function AssistantPage() {
   function ask(value) {
     const question = value.trim()
     if (!question || loading) return
-    const answer = answerMenuQuestion(question, sections)
+    const answer = answerMenuQuestion(question, sections, pendingContext)
+    setPendingContext(answer.nextContext ?? null)
     setMessages(current => [...current,
       { id: nextId.current++, role: 'user', text: question },
       { id: nextId.current++, role: 'assistant', ...answer },
@@ -42,7 +44,7 @@ export default function AssistantPage() {
     <div className="assistantChat">
       <div className="assistantChatHeader">
         <div><strong>Wana Iguana menu guide</strong><span>Answers from the available menu</span></div>
-        <button type="button" onClick={() => setMessages([STARTER])} disabled={messages.length === 1}>New chat</button>
+        <button type="button" onClick={() => { setMessages([STARTER]); setPendingContext(null) }} disabled={messages.length === 1}>New chat</button>
       </div>
       {loading && <p className="assistantNotice" role="status">Loading menu items…</p>}
       {unavailable && !loading && <p className="assistantNotice" role="status">Some live menu categories could not load. You can still ask about the available menu; visit Menu to retry those categories.</p>}
@@ -50,13 +52,19 @@ export default function AssistantPage() {
         {messages.map(message => <div key={message.id} className={`assistantMessage ${message.role}`}>
           <span className="assistantMessageLabel">{message.role === 'user' ? 'You' : 'Menu guide'}</span>
           <p>{message.text}</p>
-          {message.items?.length > 0 && <ul className="assistantResults">
+          {message.items?.length > 0 && <ol className={`assistantResults ${message.mode === 'choose' ? 'choices' : ''}`}>
             {message.items.map(item => <li key={`${item.category}-${item.name}`}>
-              <a href={item.href}>{item.name}</a>
+              {message.mode === 'choose'
+                ? <button type="button" onClick={() => ask(item.name)}>{item.name}</button>
+                : <a href={item.href}>{item.name}</a>}
               <span>{item.category}{item.price ? ` · ${item.price}` : ''}</span>
-              {item.description && <small>{item.description}</small>}
+              {message.mode !== 'choose' && item.description && <small>{item.description}</small>}
+              {message.mode === 'detail' && item.choices?.length > 0 && <div className="assistantChoiceGroups">
+                <strong>Available choices</strong>
+                <ul>{item.choices.map(group => <li key={group.label}>{group.label}: {group.options.join(', ')}</li>)}</ul>
+              </div>}
             </li>)}
-          </ul>}
+          </ol>}
         </div>)}
       </div>
       {messages.length === 1 && <div className="assistantSuggestions" aria-label="Example questions">

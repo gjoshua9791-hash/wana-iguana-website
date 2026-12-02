@@ -15,9 +15,15 @@
 .assistantMessageLabel { display: block; margin-bottom: 6px; color: #075458; font-size: .78rem; font-weight: 900; }
 .assistantMessage p { margin: 0; }
 .assistantResults { display: grid; gap: 11px; padding: 0; margin: 14px 0 0; list-style: none; }
+.assistantResults.choices { padding-left: 28px; list-style: decimal; }
 .assistantResults li { padding: 11px 13px; border-radius: 10px; background: white; }
 .assistantResults a { font-weight: 900; color: #086b70; }
+.assistantResults button { padding: 0; border: 0; background: none; color: #086b70; font-weight: 900; text-decoration: underline; cursor: pointer; }
 .assistantResults span, .assistantResults small { display: block; margin-top: 3px; color: #405f5f; }
+.assistantChoiceGroups { margin-top: 12px; padding-top: 10px; border-top: 1px solid #d9ddd1; }
+.assistantChoiceGroups strong { color: #075458; }
+.assistantChoiceGroups ul { padding-left: 20px; margin: 6px 0 0; }
+.assistantChoiceGroups li { padding: 2px 0; background: transparent; }
 .assistantSuggestions { display: flex; flex-wrap: wrap; gap: 9px; padding: 0 24px 18px; }
 .assistantSuggestions button { border-color: #086b70; }
 .assistantComposer { padding: 18px 24px; border-top: 1px solid #d9ddd1; }

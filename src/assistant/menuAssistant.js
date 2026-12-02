@@ -43,6 +43,41 @@ function matchingItems(sections, predicate, priceForItem) {
   return sections.flatMap(section => section.items.filter(item => predicate(item, section)).map(item => asResult(section, item, priceForItem?.(item))))
 }
 
+function itemDetails(section, item) {
+  const result = asResult(section, item)
+  result.choices = (item.apiItem?.modifierGroups ?? [])
+    .map(group => ({ label: group.label, options: (group.options ?? []).map(option => option.name).filter(Boolean) }))
+    .filter(group => group.options.length)
+  return {
+    mode: 'detail',
+    text: result.description
+      ? `Here’s what the menu lists for ${item.name}. The description and choices may not include every ingredient.`
+      : `The menu does not provide an ingredient description for ${item.name}. Please ask the restaurant for details.`,
+    items: [result],
+  }
+}
+
+function categoryChoice(section) {
+  return {
+    mode: 'choose',
+    text: `The available ${section.category} are listed below. Which one would you like to know about? You can reply with its name or number.`,
+    items: section.items.map(item => asResult(section, item)),
+    nextContext: { category: section.category },
+  }
+}
+
+function chosenItem(question, section) {
+  const numeric = /^(?:the\s+)?(?:number\s*|option\s*|#\s*)?(\d+)(?:st|nd|rd|th)?(?:\s|$)/.exec(question)
+  const ordinal = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'].findIndex(word => new RegExp(`\\b${word}\\b`).test(question))
+  const index = numeric ? Number(numeric[1]) - 1 : ordinal
+  if (index >= 0 && index < section.items.length) return section.items[index]
+  const exact = section.items.find(item => question.includes(item.name.toLowerCase()))
+  if (exact) return exact
+  const matches = section.items.filter(item => item.name.toLowerCase().split(/[^a-z0-9]+/)
+    .some(word => word.length > 3 && !/^(?:burrito|taco|quesadilla|chicken|grilled)$/.test(word) && new RegExp(`\\b${word}\\b`).test(question)))
+  return matches.length === 1 ? matches[0] : null
+}
+
 /** When an ingredient is an extra-cost choice, use its price for budget checks. */
 function contextualPrice(item, terms) {
   const base = item.apiItem?.basePriceCents ?? Math.round(Number(item.price?.replace('$', '')) * 100)
@@ -64,7 +99,7 @@ function contextualPrice(item, terms) {
 }
 
 /** Return only facts present in the supplied, reconciled menu. No generated claims. */
-export function answerMenuQuestion(input, sections) {
+export function answerMenuQuestion(input, sections, context = null) {
   const question = String(input).trim().toLowerCase()
   if (!question) return { text: 'Ask me about a menu item, category, price, or ingredient mentioned in a description.', items: [] }
 
@@ -73,6 +108,16 @@ export function answerMenuQuestion(input, sections) {
   }
   if (/\b(hours?|open|close[ds]?|today|available|availability|delivery|pickup|address|location|phone)\b/.test(question)) {
     return { text: 'I don’t have verified current hours, availability, or service details. Please contact the restaurant using the information in the site footer.', items: [] }
+  }
+
+  if (context?.category && moneyLimit(question) === null) {
+    const pendingSection = sections.find(section => section.category === context.category)
+    if (pendingSection) {
+      const selected = chosenItem(question, pendingSection)
+      if (selected) return itemDetails(pendingSection, selected)
+      const newCategory = CATEGORY_WORDS.find(([, pattern]) => pattern.test(question))?.[0]
+      if (!newCategory || newCategory === context.category) return categoryChoice(pendingSection)
+    }
   }
 
   const category = CATEGORY_WORDS.find(([, pattern]) => pattern.test(question))?.[0]
@@ -86,11 +131,16 @@ export function answerMenuQuestion(input, sections) {
   }
 
   // A named dish takes precedence over a broad category or ingredient search.
-  const named = matchingItems(sections, item => question.includes(item.name.toLowerCase()))
-  if (named.length) return { text: 'Here’s the menu entry I found. Prices shown are base prices; customization may change the total.', items: named.slice(0, MAX_RESULTS) }
+  const namedSection = sections.find(section => section.items.some(item => question.includes(item.name.toLowerCase())))
+  const namedItem = namedSection?.items.find(item => question.includes(item.name.toLowerCase()))
+  if (namedItem) return itemDetails(namedSection, namedItem)
 
   const terms = question.replace(/\$?\d+(?:\.\d+)?/g, ' ').match(/[a-z]+/g)?.filter(word => word.length > 2 && !STOP_WORDS.has(word) && !CATEGORY_WORDS.some(([, pattern]) => pattern.test(word)) && !['under', 'undet', 'below', 'less', 'than', 'most', 'maximum', 'max', 'within', 'price', 'prices', 'cost', 'much', 'dollar', 'dollars', 'buck', 'bucks', 'get', 'whats', 'tell', 'popular', 'recommend', 'suggest', 'best', 'item', 'items', 'dish', 'dishes', 'food', 'meal', 'meals', 'eat', 'something', 'looking', 'find', 'want', 'like', 'any', 'more', 'about'].includes(word)) ?? []
   const search = terms.join(' ')
+  if (category && !terms.length && limit === null && !wantsPopular) {
+    const section = sections.find(entry => entry.category === category)
+    if (section) return categoryChoice(section)
+  }
   const filtered = filterMenuItems(foodOnly && !category ? sections.filter(section => !['Drinks', 'Beer'].includes(section.category)) : sections, { category: category ?? 'all' })
   let results = matchingItems(filtered, item =>
     (!terms.length || terms.every(term => `${item.name} ${item.description ?? ''} ${item.apiItem?.modifierGroups?.flatMap(group => group.options?.map(option => option.name) ?? []).join(' ') ?? ''}`.toLowerCase().includes(term))) &&
