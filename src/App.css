@@ -188,7 +188,7 @@ h1 em {
   letter-spacing: -.055em;
   line-height: 1.07;
 }
-.sectionIntro p:not(.eyebrow), .specialsSection p:not(.eyebrow), .infoSection p:not(.eyebrow) {
+.sectionIntro p:not(.eyebrow), .specialsSection > p:not(.eyebrow), .infoSection p:not(.eyebrow) {
   color: #405f5f;
   line-height: 1.7;
 }
