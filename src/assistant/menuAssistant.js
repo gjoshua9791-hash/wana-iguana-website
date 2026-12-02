@@ -36,7 +36,7 @@ function firstFromEachCategory(items) {
 }
 
 function asResult(section, item, price = item.price) {
-  return { name: item.name, description: item.description ?? '', price: price ?? '', category: section.category, href: `#/menu/${categoryId(section.category)}` }
+  return { id: item.id, name: item.name, description: item.description ?? '', price: price ?? '', category: section.category, href: `#/menu/${categoryId(section.category)}` }
 }
 
 function matchingItems(sections, predicate, priceForItem) {
@@ -54,7 +54,14 @@ function itemDetails(section, item) {
       ? `Here’s what the menu lists for ${item.name}. The description and choices may not include every ingredient.`
       : `The menu does not provide an ingredient description for ${item.name}. Please ask the restaurant for details.`,
     items: [result],
+    nextContext: { lastItem: { category: section.category, id: item.id, name: item.name } },
   }
+}
+
+function findReferencedItem(sections, reference) {
+  const section = sections.find(entry => entry.category === reference?.category)
+  const item = section?.items.find(entry => reference.id ? entry.id === reference.id : entry.name === reference.name)
+  return item ? { section, item } : null
 }
 
 function categoryChoice(section) {
@@ -108,6 +115,26 @@ export function answerMenuQuestion(input, sections, context = null) {
   }
   if (/\b(hours?|open|close[ds]?|today|available|availability|delivery|pickup|address|location|phone)\b/.test(question)) {
     return { text: 'I don’t have verified current hours, availability, or service details. Please contact the restaurant using the information in the site footer.', items: [] }
+  }
+
+  if (/\b(add|put)\b.*\b(cart|order)\b/.test(question)) {
+    const namedSection = sections.find(entry => entry.items.some(item => question.includes(item.name.toLowerCase())))
+    const namedItem = namedSection?.items.find(item => question.includes(item.name.toLowerCase()))
+    let found = namedItem ? { section: namedSection, item: namedItem } : null
+    if (!found && context?.category) {
+      const section = sections.find(entry => entry.category === context.category)
+      const reference = question.replace(/^(?:add|put)\s+/, '').replace(/\s+(?:to|in)\s+(?:the\s+)?(?:cart|order).*$/, '')
+      const item = section && chosenItem(reference, section)
+      if (item) found = { section, item }
+    }
+    if (!found) found = findReferencedItem(sections, context?.lastItem)
+    if (!found) return { text: 'Choose a menu item first, then I can help you add it to the cart.', items: [] }
+    return {
+      mode: 'cart-action',
+      text: `Select Add to cart for ${found.item.name} below. You can confirm any required choices before it goes into your cart.`,
+      items: [asResult(found.section, found.item)],
+      nextContext: { lastItem: { category: found.section.category, id: found.item.id, name: found.item.name } },
+    }
   }
 
   if (context?.category && moneyLimit(question) === null) {

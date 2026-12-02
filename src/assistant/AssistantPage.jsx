@@ -3,6 +3,8 @@ import { menu } from '../data/menu'
 import { menuWithCategory } from '../utils/menuExplorer'
 import { useMenuCategory } from '../utils/useOriginalTacos'
 import { answerMenuQuestion } from './menuAssistant'
+import { useCart } from '../cart/CartContext'
+import { basePrice } from '../cart/cart'
 import './assistant.css'
 
 const STARTER = { id: 0, role: 'assistant', text: 'Hi! Ask me about the menu, such as “What shrimp dishes are under $20?” or “What’s in the Fajita Burrito?”' }
@@ -13,6 +15,7 @@ export default function AssistantPage() {
   const [draft, setDraft] = useState('')
   const [pendingContext, setPendingContext] = useState(null)
   const nextId = useRef(1)
+  const { openItem } = useCart()
   const tacos = useMenuCategory('original-tacos')
   const burritos = useMenuCategory('burritos')
   const favorites = useMenuCategory('favorites')
@@ -22,6 +25,13 @@ export default function AssistantPage() {
     menuWithCategory(menuWithCategory(menu, tacos, 'Original Tacos'), burritos, 'Burritos'),
     favorites, 'Favorites',
   ).filter(section => section.items.length)
+
+  function orderableItem(result) {
+    const section = sections.find(entry => entry.category === result.category)
+    const item = section?.items.find(entry => result.id ? entry.id === result.id : entry.name === result.name)
+    const price = item && basePrice(item)
+    return Number.isSafeInteger(price) && price >= 0 ? item : null
+  }
 
   function ask(value) {
     const question = value.trim()
@@ -63,6 +73,8 @@ export default function AssistantPage() {
                 <strong>Available choices</strong>
                 <ul>{item.choices.map(group => <li key={group.label}>{group.label}: {group.options.join(', ')}</li>)}</ul>
               </div>}
+              {orderableItem(item) && <button className="assistantAddButton" type="button"
+                onClick={() => openItem(orderableItem(item))}>Add to cart</button>}
             </li>)}
           </ol>}
         </div>)}

@@ -49,9 +49,16 @@ test('category follow-up lists all items, asks which, then shows only that itemâ
   assert.deepEqual(selected.items.map(item => item.name), ['Fajita Burrito'])
   assert.equal(selected.items[0].description, 'Steak or chicken with peppers and onions.')
   assert.deepEqual(selected.items[0].choices, [{ label: 'Choose one', options: ['Steak', 'Chicken'] }])
-  assert.equal(selected.nextContext, undefined)
+  assert.deepEqual(selected.nextContext.lastItem, { category: 'Burritos', id: undefined, name: 'Fajita Burrito' })
   assert.equal(answerMenuQuestion('2', burritos, first.nextContext).items[0].name, 'Super Burrito')
   assert.equal(answerMenuQuestion('which one?', burritos, first.nextContext).mode, 'choose')
+  const add = answerMenuQuestion('can you add it to the cart', burritos, selected.nextContext)
+  assert.equal(add.mode, 'cart-action')
+  assert.equal(add.items[0].name, 'Fajita Burrito')
+  assert.match(add.text, /add to cart/i)
+  assert.equal(answerMenuQuestion('add the 2nd one to cart', burritos, first.nextContext).items[0].name, 'Super Burrito')
+  assert.equal(answerMenuQuestion('add Classic Burrito to cart', burritos).items[0].name, 'Classic Burrito')
+  assert.deepEqual(answerMenuQuestion('add it to the cart', burritos).items, [])
 })
 
 test('broad budgets show a mix of available categories', () => {
