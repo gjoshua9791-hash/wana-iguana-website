@@ -14,6 +14,12 @@ export default function MenuItemCard({ item }) {
   const reactId = useId()
   const panelId = `opts-${reactId}`
 
+  function closeOptionsAfterAdd() {
+    setExpanded(false)
+    setSelections({})
+    setDoubles({})
+  }
+
   function choose(group, optionId, checked) {
     const previous = selections[group.id] ?? []
     const next = optionId == null ? [] : group.maxSelect === 1 ? [optionId] : checked
@@ -85,7 +91,7 @@ export default function MenuItemCard({ item }) {
             })}
           </div>}
         </div>}
-        <AddToOrder item={item} initial={{ selections, doubles }} />
+        <AddToOrder item={item} initial={{ selections, doubles }} onAdded={closeOptionsAfterAdd} />
       </div>
     </article>
   )
