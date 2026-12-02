@@ -15,7 +15,7 @@ test('ingredient and budget account for priced options and stated static prices'
 })
 
 test('ordinary dollar phrasing returns budget matches without treating dollars as an ingredient', () => {
-  for (const question of ['under 10 dollars', 'what can i get under 10 dollars', 'what is under $10?']) {
+  for (const question of ['under 10 dollars', 'what can i get under 10 dollars', 'what is under $10?', 'whats undet 10 dollars']) {
     const answer = answerMenuQuestion(question, sections)
     assert.deepEqual(answer.items.map(item => item.name), ['Taco Suave'], question)
   }
@@ -26,6 +26,21 @@ test('a named item and a category use menu values and navigate to that category'
   assert.equal(named.items[0].description, 'Steak or chicken, lettuce and cheese.')
   assert.equal(named.items[0].href, '#/menu/original-tacos')
   assert.deepEqual(answerMenuQuestion('show favorites', sections).items.map(item => item.name), ['Fajitas'])
+  assert.deepEqual(answerMenuQuestion('whats in the burritos', [{ category: 'Burritos', items: [{ name: 'Fajita Burrito', description: 'Steak or chicken', price: '$15.49' }] }]).items.map(item => item.name), ['Fajita Burrito'])
+})
+
+test('broad budgets show a mix of available categories', () => {
+  const choices = [
+    { category: 'Original Tacos', items: [
+      { name: 'Taco Suave', price: '$5.25' }, { name: 'Taco Duro', price: '$5.25' },
+    ] },
+    { category: 'Kids Menu', items: [{ name: 'Mini Taco', price: '$9.99' }] },
+    { category: 'Drinks', items: [{ name: 'Horchata', price: '$3.29' }] },
+  ]
+  assert.deepEqual(answerMenuQuestion('under 10 dollars', choices).items.map(item => item.name),
+    ['Taco Suave', 'Mini Taco', 'Horchata', 'Taco Duro'])
+  assert.deepEqual(answerMenuQuestion('food under 10 dollars', choices).items.map(item => item.name),
+    ['Taco Suave', 'Mini Taco', 'Taco Duro'])
 })
 
 test('never claims dietary safety or invents current hours', () => {
