@@ -59,7 +59,7 @@ cp .env.example .env      # then fill in .env (instructions inside)
 ### Run it
 
 ```bash
-npm run dev        # development: http://localhost:5174 (the food site uses 5173)
+npm run dev        # development: http://localhost:5180 (the food site uses 5173/5174)
 ```
 
 For production-style use:
