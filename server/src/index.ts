@@ -74,3 +74,15 @@ function startServer(): void {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer()
 }
+
+/**
+ * Default export: the built Express application, for Vercel's Express service.
+ *
+ * Vercel's Node runtime imports this module and uses the default-exported app as
+ * a single Vercel Function; it does not run `startServer()` (that only fires when
+ * this file is the direct entry point via `node dist/index.js`, preserving local
+ * startup). Building the app only registers routes — the database pool is created
+ * lazily on first query (see db.ts) — so importing this module does NOT open a
+ * database connection and `/health` stays database-independent.
+ */
+export default createApp()
