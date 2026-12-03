@@ -8,7 +8,7 @@
     "backend": {
       "root": "server",
       "framework": "express",
-      "entrypoint": "src/vercel.mts"
+      "entrypoint": "src/index.ts"
     }
   },
   "rewrites": [
