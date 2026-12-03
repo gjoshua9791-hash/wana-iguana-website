@@ -1,0 +1,7 @@
+node_modules
+dist
+*.log
+# Real secrets live in .env and must never be committed.
+.env
+.env.*
+!.env.example
