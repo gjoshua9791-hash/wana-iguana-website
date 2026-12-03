@@ -16,6 +16,7 @@ import { categoryId } from './utils/categoryId'
 const ORIGINAL_TACOS = 'Original Tacos'
 const BURRITOS = 'Burritos'
 const FAVORITES = 'Favorites'
+const KIDS_MENU = 'Kids Menu'
 
 const specials = menu.find(section => section.category === 'Wana Specials')
 
@@ -101,11 +102,14 @@ function MenuPage() {
   const tacos = useMenuCategory('original-tacos')
   const burritos = useMenuCategory('burritos')
   const favorites = useMenuCategory('favorites')
+  const kidsMenu = useMenuCategory('kids-menu')
 
   const filtersActive = Boolean(search.trim()) || category !== 'all' || maxPrice !== 'any' || popularOnly
   const reconciledMenu = menuWithCategory(
-    menuWithCategory(menuWithCategory(menu, tacos, ORIGINAL_TACOS), burritos, BURRITOS),
-    favorites, FAVORITES,
+    menuWithCategory(
+      menuWithCategory(menuWithCategory(menu, tacos, ORIGINAL_TACOS), burritos, BURRITOS),
+      favorites, FAVORITES,
+    ), kidsMenu, KIDS_MENU,
   )
   const filteredMenu = filterMenuItems(reconciledMenu, { search, category, maxPrice, popularOnly })
   const resultCount = filteredMenu.reduce((total, section) => total + section.items.length, 0)
@@ -115,6 +119,7 @@ function MenuPage() {
     { name: ORIGINAL_TACOS, state: tacos },
     { name: BURRITOS, state: burritos },
     { name: FAVORITES, state: favorites },
+    { name: KIDS_MENU, state: kidsMenu },
   ].filter(({ name, state }) =>
     state.status !== 'success' && (category === 'all' || category === name),
   )

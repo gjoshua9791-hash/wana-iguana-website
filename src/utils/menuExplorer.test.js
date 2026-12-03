@@ -61,3 +61,23 @@ test('Favorites use API items and keep their own loading, error and filtered sta
       menu.find(section => section.category === 'Burritos').items.length)
   }
 })
+
+test('Kids Menu uses API items, prices, and choices without showing stale static meals', () => {
+  const api = { status: 'success', items: [{
+    id: 'kids-mini-quesadilla', name: '#3 Mini Cheese Quesadilla',
+    description: 'Updated kids meal description', basePriceCents: 1099,
+    modifierGroups: [{ id: 'kids-side', minSelect: 1, maxSelect: 1,
+      options: [{ id: 'kids-side-fries', name: 'Fries', priceDeltaCents: 99 }] }],
+  }] }
+  const loaded = menuWithCategory(menu, api, 'Kids Menu')
+  const kids = loaded.find(section => section.category === 'Kids Menu')
+  assert.deepEqual(kids.items.map(item => item.id), ['kids-mini-quesadilla'])
+  assert.equal(kids.items[0].description, 'Updated kids meal description')
+  assert.equal(kids.items[0].price, '$10.99')
+  assert.equal(kids.items[0].apiItem.modifierGroups[0].options[0].name, 'Fries')
+  assert.deepEqual(filterMenuItems(loaded, { category: 'Kids Menu', maxPrice: '10' }), [])
+  for (const status of ['loading', 'empty', 'error']) {
+    assert.deepEqual(menuWithCategory(menu, { status, items: [] }, 'Kids Menu')
+      .find(section => section.category === 'Kids Menu').items, [])
+  }
+})

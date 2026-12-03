@@ -19,11 +19,14 @@ export default function AssistantPage() {
   const tacos = useMenuCategory('original-tacos')
   const burritos = useMenuCategory('burritos')
   const favorites = useMenuCategory('favorites')
-  const loading = [tacos, burritos, favorites].some(source => source.status === 'loading')
-  const unavailable = [tacos, burritos, favorites].some(source => source.status === 'error')
+  const kidsMenu = useMenuCategory('kids-menu')
+  const loading = [tacos, burritos, favorites, kidsMenu].some(source => source.status === 'loading')
+  const unavailable = [tacos, burritos, favorites, kidsMenu].some(source => source.status === 'error')
   const sections = menuWithCategory(
-    menuWithCategory(menuWithCategory(menu, tacos, 'Original Tacos'), burritos, 'Burritos'),
-    favorites, 'Favorites',
+    menuWithCategory(
+      menuWithCategory(menuWithCategory(menu, tacos, 'Original Tacos'), burritos, 'Burritos'),
+      favorites, 'Favorites',
+    ), kidsMenu, 'Kids Menu',
   ).filter(section => section.items.length)
 
   function orderableItem(result) {

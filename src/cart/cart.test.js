@@ -8,6 +8,30 @@ const item = { name: 'Taco', apiItem: { id: 'taco', variantId: 'base', basePrice
     { id: 'veggies', name: 'Veggies', priceDeltaCents: 0, doubleMeatAvailable: false },
   ] },
 ] } }
+test('Kids meal requires its side and drink and charges only selected upgrades', () => {
+  const kids = { name: '#3 Mini Cheese Quesadilla', apiItem: {
+    id: 'kids-mini-quesadilla', variantId: 'kids-mini-quesadilla-base', basePriceCents: 999,
+    modifierGroups: [
+      { id: 'kids-quesadilla-tortilla', label: 'Choose a tortilla', minSelect: 1, maxSelect: 1,
+        options: [{ id: 'flour', name: 'Flour tortilla', priceDeltaCents: 0 }] },
+      { id: 'kids-meat-addon', label: 'Add a meat?', minSelect: 0, maxSelect: 1,
+        options: [{ id: 'steak', name: 'Steak', priceDeltaCents: 199 }] },
+      { id: 'kids-side', label: 'Choose a side', minSelect: 1, maxSelect: 1,
+        options: [{ id: 'fries', name: 'Fries', priceDeltaCents: 99 }] },
+      { id: 'kids-drink', label: 'Choose a drink', minSelect: 1, maxSelect: 1,
+        options: [{ id: 'none', name: 'No Drink', priceDeltaCents: 0 }] },
+    ],
+  } }
+  assert.throws(() => configureItem(kids, { 'kids-quesadilla-tortilla': ['flour'] }), /Please select/)
+  const selected = { 'kids-quesadilla-tortilla': ['flour'], 'kids-side': ['fries'], 'kids-drink': ['none'] }
+  assert.equal(configureItem(kids, selected).unitCents, 1098)
+  const withMeat = configureItem(kids, { ...selected, 'kids-meat-addon': ['steak'] })
+  assert.equal(withMeat.unitCents, 1297)
+  assert.deepEqual(withMeat.options, [
+    'Choose a tortilla: Flour tortilla', 'Add a meat?: Steak',
+    'Choose a side: Fries', 'Choose a drink: No Drink',
+  ])
+})
 test('required choices and unknown options cannot enter the cart', () => {
   assert.throws(() => configureItem(item), /Please select/)
   assert.throws(() => configureItem(item, { protein: ['chicken', 'veggies'] }), /Please select/)

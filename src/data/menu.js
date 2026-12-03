@@ -158,24 +158,28 @@ export const menu = [
   },
   {
     category: "Kids Menu",
-    note: "Includes sides of rice, beans, and a soda",
+    note: "Each meal includes a side and a drink. Choose your options when adding to cart.",
     items: [
       {
+        id: "kids-mini-taco",
         name: "#1 Mini Taco",
         description: "Choice of steak or chicken. Taco comes with lettuce, cheese, and pico de gallo.",
         price: "$9.99",
       },
       {
+        id: "kids-two-taquitos",
         name: "#2 Two Taquitos",
         description: "Choice of shredded beef or shredded chicken.",
         price: "$9.99",
       },
       {
+        id: "kids-mini-quesadilla",
         name: "#3 Mini Cheese Quesadilla",
         description: "Chicken or steak add on is $1.99.",
         price: "$9.99",
       },
       {
+        id: "kids-bean-cheese-burrito",
         name: "#4 Bean and Cheese Burrito",
         description: "Chicken or steak add on is $1.99.",
         price: "$9.99",
