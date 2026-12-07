@@ -7,3 +7,5 @@ dist
 !.env.example
 # Supabase CA certificate (downloaded per machine; see .env.example)
 *.crt
+# Vercel CLI project link
+.vercel

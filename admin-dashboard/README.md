@@ -82,6 +82,38 @@ Demo mode runs the full dashboard against a temporary in-memory copy of the menu
 built from `../server/migrations/*.sql`. Every change disappears when you stop it.
 This is useful for presentations.
 
+## Deploy to Vercel
+
+The dashboard is deployed as its **own Vercel project**, separate from the food
+website (whose setup is the `vercel.json` at the repo root). The two never talk
+to each other directly: the dashboard writes the menu to Supabase and the website
+reads it from there, so they stay connected as long as both use the same
+Supabase project.
+
+`vercel.json` in this folder builds the pages with Vite and sends every `/api/*`
+request to `api/index.js`, which runs the same Express app as `npm start`.
+
+1. In Vercel: **Add New → Project**, import this repository.
+2. **Root Directory**: `admin-dashboard`. The Framework Preset should show **Vite**
+   (if it says "Services", change it to Vite).
+3. **Environment Variables** (Settings → Environment Variables):
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | Same as your local `.env` (the `postgres` login, same Supabase project as the website). |
+   | `ADMIN_PASSWORD` | Same as your local `.env`. |
+   | `SESSION_SECRET` | Same as your local `.env`, or a new one (signs everyone out). |
+   | `COOKIE_SECURE` | `true` (Vercel serves over HTTPS). |
+   | `DB_CA_CERT` | The **contents** of `prod-ca-2021.crt`, from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`. Not a file path: Vercel has no copy of the file. |
+
+   Do not set `PORT`.
+4. **Deploy**. Open the Vercel URL, sign in, change an item in a live category,
+   and reload the food website: the change should appear.
+
+If the dashboard says it is not configured, the Vercel logs name the missing or
+invalid variable. If you see database connection errors under load, use the
+Supabase **Transaction pooler** URI (port 6543) for `DATABASE_URL`.
+
 ## What shows on the food website
 
 The food website reads **Original Tacos, Burritos, Favorites and Kids Menu** from
@@ -125,4 +157,5 @@ server/        Express API: app.js (routes), catalog.js (all SQL), validate.js,
 src/           React dashboard: pages/, components/, lib/ (stats, prices, API calls)
 test/          node:test suites      test-support/  PGlite test database
 scripts/       dev.js (run server + Vite together), demo.js (demo mode)
+api/           index.js (Vercel entry point for the API)    vercel.json  Vercel settings
 ```
