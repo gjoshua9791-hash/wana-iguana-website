@@ -18,7 +18,10 @@ import { readFileSync } from 'node:fs'
 
 function tlsConfig() {
   const tls = { rejectUnauthorized: true }
-  if (process.env.DB_CA_CERT?.trim()) tls.ca = readFileSync(process.env.DB_CA_CERT.trim(), 'utf8')
+  const ca = process.env.DB_CA_CERT?.trim()
+  // Either the path to the downloaded certificate file, or (on hosts such as
+  // Vercel, which have no such file) the certificate text itself.
+  if (ca) tls.ca = ca.startsWith('-----BEGIN') ? ca.replace(/\\n/g, '\n') : readFileSync(ca, 'utf8')
   return tls
 }
 
